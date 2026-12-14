@@ -28,7 +28,10 @@ export function desiredTags(a) {
 export const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : '')
 export const fmtDate = (d) => (d ? new Date(d.length === 10 ? d + 'T12:00:00' : d).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '')
 export const fmtDateTime = (d) => (d ? new Date(d).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '')
-export const today = () => new Date().toLocaleDateString('en-CA')
+// LLG runs on Eastern time: "today" for tasks and reports is the Eastern date.
+export const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' })
+export const daysBetween = (a, b) => Math.round((new Date(b + 'T12:00:00') - new Date(a + 'T12:00:00')) / 86400000)
+export const weekdayName = (d) => new Date(d + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })
 
 export function dayNumber(agent) {
   const start = new Date(agent.start_date + 'T00:00:00')

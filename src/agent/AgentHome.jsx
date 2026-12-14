@@ -1,27 +1,38 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { useAgentData, weekTotals } from './data.js'
-import { Card, StatusBadge, WarningBadge, Progress, Stat, ErrorText, Empty, StandingBanner, PageHeader } from '../ui.jsx'
-import { fmtDate, dueDate, dayNumber, cap, fmtDateTime } from '../lib.js'
+import { useAgentData, splitTasks, setTaskDone } from './data.js'
+import { Card, StatusBadge, WarningBadge, Progress, Stat, ErrorText, StandingBanner, PageHeader } from '../ui.jsx'
+import { fmtDate, dueDate, dayNumber, cap, today, daysBetween } from '../lib.js'
 
 const COLOR_COPY = {
-  green: 'You are on track. Keep the pace.',
-  yellow: 'You are falling behind on part of the program. Check your requirements and activity below.',
-  red: 'You are significantly behind. Please book time with your upline this week.',
+  green: 'You are on track. Keep it up.',
+  yellow: 'A few tasks need your attention. Start with your past due list below.',
+  red: 'Several tasks are past due. Clear the list below and reach out to your mentor today.',
 }
 
 export default function AgentHome() {
   const d = useAgentData()
+  const [busy, setBusy] = useState(null)
+  const [err, setErr] = useState(null)
   if (d.loading) return <p className="muted">Loading…</p>
   if (d.error) return <ErrorText error={d.error} />
-  const { agent, requirements, types, logs, events } = d
+  const { agent, tasks } = d
   const day = dayNumber(agent)
-  const done = requirements.filter((r) => r.status === 'verified' || r.status === 'waived').length
-  const upcoming = requirements.filter((r) => r.status === 'pending').slice(0, 5)
-  const week = weekTotals(types, logs)
+  const { pastDue, todays } = splitTasks(tasks)
+  const todayMandatoryOpen = todays.filter((t) => t.mandatory && !t.done).length
+  const oldest = pastDue[0]
+  const daysOverdue = oldest ? daysBetween(oldest.due_date, today()) : 0
+
+  async function toggle(task) {
+    setBusy(task.task_key); setErr(null)
+    const { error } = await setTaskDone(task, agent.id, !task.done)
+    if (error) setErr(error)
+    await d.reload(); setBusy(null)
+  }
 
   return (
     <>
-      <PageHeader eyebrow="Agent Portal" title={`Welcome, ${agent.full_name.split(' ')[0]}`} />
+      <PageHeader eyebrow="My Dashboard" title={`Welcome, ${agent.full_name.split(' ')[0]}`} />
       {agent.status !== 'active' ? (
         <Card className="hero"><StatusBadge status={agent.status} /><p>Your probationary period is {agent.status === 'graduated' ? 'complete. Congratulations!' : 'closed.'}</p></Card>
       ) : (
@@ -32,38 +43,59 @@ export default function AgentHome() {
         </StandingBanner>
       )}
 
-      <div className="stats">
-        <Stat label="Requirements complete" value={`${done}/${requirements.length}`} />
-        <Stat label="Awaiting review" value={agent.req_submitted} />
-        <Stat label="Overdue" value={agent.req_overdue} tone={agent.req_overdue ? 'red' : null} />
-        <Stat label="Activity pace (7 days)" value={agent.activity_pace_pct + '%'} tone={agent.activity_pace_pct >= 80 ? 'green' : agent.activity_pace_pct >= 50 ? 'yellow' : 'red'} />
+      <div className="stats four">
+        <Stat label="Total due tasks" value={pastDue.length + todayMandatoryOpen} />
+        <Stat label="Overdue tasks" value={pastDue.length} tone={pastDue.length ? 'red' : 'green'} />
+        <Stat label="Due now tasks" value={todayMandatoryOpen} tone={todayMandatoryOpen ? 'yellow' : null} />
+        <Stat label="Days overdue" value={daysOverdue} tone={daysOverdue ? 'red' : null} />
       </div>
+      <ErrorText error={err} />
 
-      <div className="grid2">
-        <Card title="Next up" actions={<Link to="/requirements">All requirements</Link>}>
-          {!upcoming.length ? <Empty>Nothing pending. Nice work.</Empty> : (
-            <ul className="list">
-              {upcoming.map((r) => {
-                const due = dueDate(agent, r.requirements.due_day)
-                const late = r.requirements.due_day < day
-                return <li key={r.id}><span>{r.requirements.title}</span><span className={late ? 'late' : 'muted'}>{late ? 'Overdue · ' : 'Due '}{fmtDate(due)}</span></li>
-              })}
-            </ul>
-          )}
-        </Card>
-        <Card title="This week's activity" actions={<Link to="/activity">Log activity</Link>}>
-          {week.map((t) => <div key={t.key} className="kv"><span>{t.label}</span><Progress value={t.done} max={Number(t.weekly_target)} /></div>)}
-        </Card>
-      </div>
-
-      <Card title="Standing history">
-        {!events.length ? <Empty>No changes yet.</Empty> : (
-          <ul className="list">
-            {events.map((e) => <li key={e.id}><span>{describe(e)}</span><span className="muted">{fmtDateTime(e.created_at)}</span></li>)}
-          </ul>
-        )}
-      </Card>
+      <TaskList title="Past Due Tasks" tasks={pastDue} busy={busy} onToggle={toggle} showDate
+        empty="Nothing past due. Nice work." className={pastDue.length ? 'tasks-pastdue' : ''} />
+      <TaskList title="Today's Tasks" tasks={todays} busy={busy} onToggle={toggle}
+        empty="Nothing scheduled for today." />
     </>
+  )
+}
+
+function TaskList({ title, tasks, busy, onToggle, showDate, empty, className = '' }) {
+  return (
+    <Card title={title} className={'tasks ' + className}>
+      {!tasks.length ? <p className="muted empty">{empty}</p> : (
+        <ul className="task-list">
+          {tasks.map((t) => {
+            const auto = t.auto_key === 'daily_report'
+            return (
+              <li key={t.task_key} className={(t.done ? 'done ' : '') + (t.mandatory ? '' : 'bonus')}>
+                {auto ? (
+                  <span className={'check auto' + (t.done ? ' on' : '')} aria-hidden>{t.done ? '✓' : ''}</span>
+                ) : (
+                  <input type="checkbox" className="check" checked={t.done} disabled={busy === t.task_key}
+                    onChange={() => onToggle(t)} aria-label={`Mark ${t.title} complete`} />
+                )}
+                <div className="task-body">
+                  <div className="task-title">
+                    {t.title}
+                    {!t.mandatory && <span className="tag bonus-tag">Bonus</span>}
+                    {t.kind === 'requirement' && t.status === 'submitted' && <span className="tag">Sent for review</span>}
+                  </div>
+                  <div className="task-meta">
+                    {showDate && <span>Due {fmtDate(t.due_date)}{t.time_label ? ` · ${t.time_label}` : ''}</span>}
+                    {!showDate && t.time_label && <span>{t.time_label}</span>}
+                    {t.description && <span>{t.description}</span>}
+                  </div>
+                </div>
+                <div className="task-actions">
+                  {auto ? <Link className="button sm primary" to={`/activity?date=${t.due_date}`}>{t.done ? 'View report' : 'Fill out report'}</Link>
+                    : t.link_url ? <a className="button sm" href={t.link_url} target="_blank" rel="noreferrer">Open</a> : null}
+                </div>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </Card>
   )
 }
 

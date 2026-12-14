@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
-import { supabase, callFunction, fmtDate, fmtDateTime, dueDate, dayNumber, cap, desiredTags, weekStart } from '../lib.js'
-import { Card, ColorBadge, StatusBadge, WarningBadge, Progress, ErrorText, Empty, Stat, PageHeader } from '../ui.jsx'
+import { supabase, callFunction, fmtDate, fmtDateTime, dueDate, dayNumber, cap, desiredTags, weekdayName } from '../lib.js'
+import { Card, ColorBadge, StatusBadge, WarningBadge, ErrorText, Empty, Stat, PageHeader } from '../ui.jsx'
 import { describe } from '../agent/AgentHome.jsx'
+import { ReportView } from '../ReportView.jsx'
 
 export default function AdminAgent() {
   const { id } = useParams()
@@ -12,16 +13,15 @@ export default function AdminAgent() {
   const [cred, setCred] = useState(null)
 
   const load = useCallback(async () => {
-    const [a, reqs, types, logs, events, queue] = await Promise.all([
+    const [a, reqs, reports, events, queue] = await Promise.all([
       supabase.from('agent_overview').select('*').eq('id', id).single(),
       supabase.from('agent_requirements').select('*, requirements(*)').eq('agent_id', id),
-      supabase.from('activity_types').select('*').order('sort'),
-      supabase.from('activity_logs').select('*').eq('agent_id', id).order('activity_date', { ascending: false }).limit(100),
+      supabase.from('daily_reports').select('*').eq('agent_id', id).order('report_date', { ascending: false }).limit(60),
       supabase.from('standing_events').select('*').eq('agent_id', id).order('created_at', { ascending: false }),
       supabase.from('ghl_sync_queue').select('*').eq('agent_id', id).order('id', { ascending: false }).limit(10),
     ])
     if (a.error) return setErr(a.error)
-    setD({ agent: a.data, reqs: (reqs.data ?? []).sort((x, y) => x.requirements.due_day - y.requirements.due_day || x.requirements.sort - y.requirements.sort), types: types.data ?? [], logs: logs.data ?? [], events: events.data ?? [], queue: queue.data ?? [] })
+    setD({ agent: a.data, reqs: (reqs.data ?? []).sort((x, y) => x.requirements.due_day - y.requirements.due_day || x.requirements.sort - y.requirements.sort), reports: reports.data ?? [], events: events.data ?? [], queue: queue.data ?? [] })
   }, [id])
   useEffect(() => { load() }, [load])
 
@@ -51,8 +51,6 @@ export default function AdminAgent() {
   }
 
   const day = dayNumber(agent)
-  const since = weekStart()
-  const label = Object.fromEntries(d.types.map((t) => [t.key, t.label]))
 
   return (
     <>
@@ -68,8 +66,8 @@ export default function AdminAgent() {
         <Stat label="Program day" value={agent.status === 'active' ? `${day} / ${agent.program_days}` : cap(agent.status)} />
         <Stat label="Verified" value={`${agent.req_verified}/${agent.req_total}`} />
         <Stat label="Awaiting review" value={agent.req_submitted} tone={agent.req_submitted ? 'yellow' : null} />
-        <Stat label="Overdue" value={agent.req_overdue} tone={agent.req_overdue ? 'red' : null} />
-        <Stat label="Activity pace" value={agent.activity_pace_pct + '%'} />
+        <Stat label="Overdue tasks" value={agent.tasks_overdue ?? 0} tone={agent.tasks_overdue ? 'red' : null} />
+        <Stat label="Days overdue" value={agent.days_overdue ?? 0} tone={agent.days_overdue ? 'red' : null} />
         <Stat label="Suggested" value={cap(agent.suggested_color) || '—'} tone={agent.suggested_color} />
       </div>
 
@@ -144,14 +142,14 @@ export default function AdminAgent() {
       </Card>
 
       <div className="grid2">
-        <Card title="Activity (last 7 days vs target)">
-          {d.types.map((t) => {
-            const done = d.logs.filter((l) => l.activity_type === t.key && l.activity_date >= since).reduce((s, l) => s + Number(l.quantity), 0)
-            return <div key={t.key} className="kv"><span>{t.label}</span><Progress value={done} max={Number(t.weekly_target)} /></div>
-          })}
-          <details><summary className="small">Recent entries</summary>
-            {!d.logs.length ? <Empty>None</Empty> : <ul className="list small">{d.logs.slice(0, 30).map((l) => <li key={l.id}><span>{fmtDate(l.activity_date)} · {label[l.activity_type]} · {Number(l.quantity)}</span><span className="muted">{l.note}</span></li>)}</ul>}
-          </details>
+        <Card title={`Daily reports (${d.reports.length})`}>
+          <p className="muted small">Production numbers are for mentorship only and do not affect standing.</p>
+          {!d.reports.length ? <Empty>No reports yet.</Empty> : d.reports.map((r, i) => (
+            <details key={r.id} className="report-item" open={i === 0}>
+              <summary><strong>{weekdayName(r.report_date)}</strong> <span className="muted small">· {r.dials} dials · {r.contacts} contacts · {r.appointments_set} appts set</span></summary>
+              <ReportView report={r} />
+            </details>
+          ))}
         </Card>
         <Card title="Standing history (audit trail)">
           {!d.events.length ? <Empty>None</Empty> : <ul className="list">{d.events.map((e) => <li key={e.id}><span>{describe(e)}</span><span className="muted small">{fmtDateTime(e.created_at)}</span></li>)}</ul>}

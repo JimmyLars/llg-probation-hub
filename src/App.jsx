@@ -4,10 +4,11 @@ import { supabase, configured, BRAND } from './lib.js'
 import { Wordmark, ErrorText } from './ui.jsx'
 import Login from './Login.jsx'
 import AgentHome from './agent/AgentHome.jsx'
-import AgentRequirements from './agent/AgentRequirements.jsx'
 import AgentActivity from './agent/AgentActivity.jsx'
 import Resources from './Resources.jsx'
 import Account from './Account.jsx'
+import Staff from './Staff.jsx'
+import Help from './Help.jsx'
 import AdminDashboard from './admin/AdminDashboard.jsx'
 import AdminAgent from './admin/AdminAgent.jsx'
 import AdminEnroll from './admin/AdminEnroll.jsx'
@@ -15,6 +16,7 @@ import AdminProgram from './admin/AdminProgram.jsx'
 import AdminResources from './admin/AdminResources.jsx'
 import AdminIntegration from './admin/AdminIntegration.jsx'
 import AdminUsers from './admin/AdminUsers.jsx'
+import AdminReports from './admin/AdminReports.jsx'
 
 export default function App() {
   const [session, setSession] = useState(undefined)
@@ -47,6 +49,7 @@ export default function App() {
             <Route path="/" element={<AdminDashboard />} />
             <Route path="/agents/new" element={<AdminEnroll />} />
             <Route path="/agents/:id" element={<AdminAgent />} />
+            <Route path="/reports" element={<AdminReports />} />
             <Route path="/program" element={<AdminProgram />} />
             <Route path="/resources" element={<AdminResources />} />
             <Route path="/integration" element={<AdminIntegration />} />
@@ -57,9 +60,10 @@ export default function App() {
         ) : profile.role === 'agent' ? (
           <Routes>
             <Route path="/" element={<AgentHome />} />
-            <Route path="/requirements" element={<AgentRequirements />} />
             <Route path="/activity" element={<AgentActivity />} />
             <Route path="/resources" element={<Resources />} />
+            <Route path="/staff" element={<Staff />} />
+            <Route path="/help" element={<Help />} />
             <Route path="/account" element={<Account />} />
             <Route path="*" element={<Navigate to="/" />} />
           </Routes>
@@ -77,16 +81,16 @@ export default function App() {
 function Shell({ profile, children }) {
   const nav = useNavigate()
   const links = profile.role === 'admin'
-    ? [['/', 'Agents'], ['/agents/new', 'Enroll agent'], ['/program', 'Program'], ['/resources', 'Resources'], ['/integration', 'GHL integration'], ['/users', 'Users']]
+    ? [['/', 'Agents'], ['/agents/new', 'Enroll agent'], ['/reports', 'Daily reports'], ['/program', 'Program'], ['/resources', 'Resources'], ['/integration', 'GHL integration'], ['/users', 'Users']]
     : profile.role === 'agent'
-      ? [['/', 'My standing'], ['/requirements', 'Requirements'], ['/activity', 'Activity'], ['/resources', 'Resources']]
+      ? [['/', 'My Dashboard'], ['/activity', 'Activity Tracker'], ['/resources', 'Resources'], ['/staff', 'LLG Staff'], ['/help', 'HELP', 'nav-help']]
       : []
   return (
     <div className="shell">
       <aside>
         <Wordmark light sub={BRAND.program} />
         <div className="portal-label">{profile.role === 'admin' ? 'Admin Portal' : profile.role === 'agent' ? 'Agent Portal' : ''}</div>
-        <nav>{links.map(([to, label]) => <NavLink key={to} to={to} end>{label}</NavLink>)}</nav>
+        <nav>{links.map(([to, label, cls]) => <NavLink key={to} to={to} end className={({ isActive }) => [cls, isActive && 'active'].filter(Boolean).join(' ')}>{label}</NavLink>)}</nav>
         <div className="me">
           <NavLink to="/account">{profile.full_name || profile.email}</NavLink>
           <button className="link" onClick={async () => { await supabase.auth.signOut(); nav('/') }}>Sign out</button>

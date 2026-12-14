@@ -48,7 +48,7 @@ export default function AdminDashboard() {
         </div>
         {!list.length ? <Empty>No agents match.</Empty> : (
           <table className="clickable">
-            <thead><tr><th>Agent</th><th>Day</th><th>Standing</th><th>Suggested</th><th>Requirements</th><th>Overdue</th><th>Activity pace</th><th>Login</th></tr></thead>
+            <thead><tr><th>Agent</th><th>Day</th><th>Standing</th><th>Suggested</th><th>Requirements</th><th>Overdue tasks</th><th>Days overdue</th><th>Last report</th><th>Login</th></tr></thead>
             <tbody>
               {list.map((a) => (
                 <tr key={a.id} className={`stripe s-${a.status === 'active' ? a.color : a.status}`}>
@@ -57,8 +57,9 @@ export default function AdminDashboard() {
                   <td>{a.status === 'active' ? <><ColorBadge color={a.color} /> <WarningBadge on={a.warning} /></> : <StatusBadge status={a.status} />}</td>
                   <td>{a.suggested_color && <span className={a.suggested_color !== a.color ? 'flag' : ''}><ColorBadge color={a.suggested_color} small /></span>}</td>
                   <td style={{ minWidth: 140 }}><Progress value={a.req_verified} max={a.req_total} /></td>
-                  <td className={a.req_overdue ? 'late' : 'muted'}>{a.req_overdue}</td>
-                  <td>{a.activity_pace_pct}%</td>
+                  <td className={a.tasks_overdue ? 'late' : 'muted'}>{a.tasks_overdue ?? 0}</td>
+                  <td className={a.days_overdue ? 'late' : 'muted'}>{a.days_overdue ?? 0}</td>
+                  <td>{a.last_report_date ? fmtDate(a.last_report_date) : <span className="muted small">none</span>}</td>
                   <td>{a.user_id ? '✓' : <span className="muted small">none</span>}</td>
                 </tr>
               ))}
@@ -66,7 +67,7 @@ export default function AdminDashboard() {
           </table>
         )}
       </Card>
-      <p className="muted small">Suggested color: Red if a requirement is more than 7 days overdue or the last 7 days of activity are under 50% of target; Yellow if anything is overdue or activity is under 80%; otherwise Green. It is advice only. Standing changes only when an admin sets it.</p>
+      <p className="muted small">Suggested color (placeholder rules): Red if the oldest overdue mandatory task is more than 7 days old; Yellow if any mandatory task is overdue; otherwise Green. Bonus tasks and production numbers never count. It is advice only. Standing changes only when an admin sets it.</p>
     </>
   )
 }
