@@ -36,7 +36,7 @@ export default function AgentActivity() {
     if (error || !ag) return setErr(error ?? 'No enrollment found.')
     setAgent(ag)
     const [rt, rep, rec] = await Promise.all([
-      supabase.from('recurring_tasks').select('id, title, weekdays, time_label, auto_key').eq('is_active', true).is('auto_key', null).order('sort'),
+      supabase.from('recurring_tasks').select('id, title, weekdays, time_label, auto_key').eq('is_active', true).eq('is_call', true).order('sort'),
       supabase.from('daily_reports').select('*').eq('agent_id', ag.id).eq('report_date', date).maybeSingle(),
       supabase.from('daily_reports').select('*').eq('agent_id', ag.id).order('report_date', { ascending: false }).limit(14),
     ])

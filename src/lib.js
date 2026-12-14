@@ -6,12 +6,16 @@ export const configured = !!config.supabaseUrl && !config.supabaseUrl.includes('
 
 export const BRAND = {
   org: 'Larsen Life Group',
-  program: '90-Day Probationary Hub',
+  program: '100 Days to Success',
 }
 
 export const COLORS = ['green', 'yellow', 'red']
 export const STATUSES = ['active', 'graduated', 'released']
-export const CATEGORIES = ['training', 'licensing', 'activity', 'compliance', 'milestone']
+export const CATEGORIES = ['training', 'licensing', 'contracting', 'fast_start', 'activity', 'compliance', 'milestone']
+export const SEASONS = ['prelicensing', 'onboarding', 'training']
+export const SEASON_LABEL = { prelicensing: 'Prelicensing', onboarding: 'Onboarding', training: 'Training', enrollment: 'All agents upon enrollment', all: 'All seasons' }
+// Monday (YYYY-MM-DD) of the week containing date d
+export const mondayOf = (d) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x.toLocaleDateString('en-CA') }
 export const RESOURCE_CATEGORIES = ['Onboarding', 'Training calls', 'Scheduling', 'Branding', 'Documentation']
 
 // Mirrors public.ghl_desired_tags in the database (the contract with GHL).
@@ -37,7 +41,7 @@ export function dayNumber(agent) {
   const start = new Date(agent.start_date + 'T00:00:00')
   const now = new Date(today() + 'T00:00:00')
   const d = Math.floor((now - start) / 86400000) + 1
-  return Math.max(0, Math.min(d, agent.program_days || 90))
+  return Math.max(0, Math.min(d, agent.program_days || 100))
 }
 export function dueDate(agent, dueDay) {
   const d = new Date(agent.start_date + 'T12:00:00')

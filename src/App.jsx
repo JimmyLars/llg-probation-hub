@@ -8,6 +8,8 @@ import AgentActivity from './agent/AgentActivity.jsx'
 import Resources from './Resources.jsx'
 import Account from './Account.jsx'
 import Staff from './Staff.jsx'
+import Registration from './agent/Registration.jsx'
+import Commitment from './agent/Commitment.jsx'
 import Help from './Help.jsx'
 import AdminDashboard from './admin/AdminDashboard.jsx'
 import AdminAgent from './admin/AdminAgent.jsx'
@@ -22,6 +24,7 @@ export default function App() {
   const [session, setSession] = useState(undefined)
   const [profile, setProfile] = useState(null)
   const [err, setErr] = useState(null)
+  const [needsReg, setNeedsReg] = useState(false)
 
   useEffect(() => {
     if (!configured) return
@@ -33,7 +36,15 @@ export default function App() {
   useEffect(() => {
     if (!session) { setProfile(null); return }
     supabase.from('profiles').select('*').eq('id', session.user.id).maybeSingle()
-      .then(({ data, error }) => { if (error) setErr(error); setProfile(data ?? { role: 'none', email: session.user.email }) })
+      .then(async ({ data, error }) => {
+        if (error) setErr(error)
+        if (data?.role === 'agent') {
+          // First login: the registration questionnaire comes before anything else.
+          const { data: ag } = await supabase.from('agent_overview').select('registered, status').maybeSingle()
+          setNeedsReg(!!ag && ag.status === 'active' && !ag.registered)
+        }
+        setProfile(data ?? { role: 'none', email: session.user.email })
+      })
   }, [session])
 
   if (!configured) return <div className="center"><div className="card narrow"><Wordmark /><h2>{BRAND.program}</h2><p>The app is not connected to its database yet.</p></div></div>
@@ -57,12 +68,16 @@ export default function App() {
             <Route path="/account" element={<Account />} />
             <Route path="*" element={<Navigate to="/" />} />
           </Routes>
+        ) : profile.role === 'agent' && needsReg ? (
+          <Registration required onDone={() => setNeedsReg(false)} />
         ) : profile.role === 'agent' ? (
           <Routes>
             <Route path="/" element={<AgentHome />} />
             <Route path="/activity" element={<AgentActivity />} />
             <Route path="/resources" element={<Resources />} />
             <Route path="/staff" element={<Staff />} />
+            <Route path="/register" element={<Registration />} />
+            <Route path="/commit" element={<Commitment />} />
             <Route path="/help" element={<Help />} />
             <Route path="/account" element={<Account />} />
             <Route path="*" element={<Navigate to="/" />} />
@@ -70,7 +85,7 @@ export default function App() {
         ) : (
           <div className="card narrow">
             <h2>You're signed in, but not enrolled yet</h2>
-            <p>Your account ({profile.email}) isn't linked to a probation enrollment. Ask your LLG administrator to enroll you with this exact email address, then sign in again.</p>
+            <p>Your account ({profile.email}) isn't linked to a 100 Days to Success enrollment. Ask your LLG administrator to enroll you with this exact email address, then sign in again.</p>
           </div>
         )}
       </Shell>

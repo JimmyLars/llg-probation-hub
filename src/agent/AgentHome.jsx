@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAgentData, splitTasks, setTaskDone } from './data.js'
-import { Card, StatusBadge, WarningBadge, Progress, Stat, ErrorText, StandingBanner, PageHeader } from '../ui.jsx'
-import { fmtDate, dueDate, dayNumber, cap, today, daysBetween } from '../lib.js'
+import { Card, StatusBadge, WarningBadge, Progress, Stat, ErrorText, StandingBanner, PageHeader, SeasonTrack } from '../ui.jsx'
+import { fmtDate, dueDate, dayNumber, cap, today, daysBetween, mondayOf } from '../lib.js'
 
 const COLOR_COPY = {
   green: 'You are on track. Keep it up.',
@@ -24,8 +24,14 @@ export default function AgentHome() {
   const daysOverdue = oldest ? daysBetween(oldest.due_date, today()) : 0
 
   async function toggle(task) {
+    let note
+    const on = task.kind === 'weekly' ? task.status !== 'logged_today' : !task.done
+    if (on && task.auto_key === 'contract') {
+      note = window.prompt('Which insurance company is this contract with?')
+      if (!note) return
+    }
     setBusy(task.task_key); setErr(null)
-    const { error } = await setTaskDone(task, agent.id, !task.done)
+    const { error } = await setTaskDone(task, agent.id, on, note)
     if (error) setErr(error)
     await d.reload(); setBusy(null)
   }
@@ -33,8 +39,9 @@ export default function AgentHome() {
   return (
     <>
       <PageHeader eyebrow="My Dashboard" title={`Welcome, ${agent.full_name.split(' ')[0]}`} />
+      {agent.status === 'active' && <SeasonTrack season={agent.season} day={day} days={agent.program_days} />}
       {agent.status !== 'active' ? (
-        <Card className="hero"><StatusBadge status={agent.status} /><p>Your probationary period is {agent.status === 'graduated' ? 'complete. Congratulations!' : 'closed.'}</p></Card>
+        <Card className="hero"><StatusBadge status={agent.status} /><p>Your 100 Days to Success program is {agent.status === 'graduated' ? 'complete. Congratulations!' : 'closed.'}</p></Card>
       ) : (
         <StandingBanner color={agent.color} aside={<div className="daybox"><div className="v">Day {day}</div><div className="l">of {agent.program_days}</div></div>}>
           <p className="sb-copy">{COLOR_COPY[agent.color]}</p>
@@ -84,7 +91,7 @@ function TaskList({ title, tasks, busy, onToggle, mode, empty, className = '' })
         const n = t.due_date ? daysBetween(today(), t.due_date) : null
         return (
           <li key={t.task_key} className={(t.done ? 'done ' : '') + (t.mandatory ? '' : 'bonus')}>
-            {auto ? (
+            {auto || t.kind === 'weekly' || t.auto_key === 'registration' ? (
               <span className={'check auto' + (t.done ? ' on' : '')} aria-hidden>{t.done ? '✓' : ''}</span>
             ) : (
               <input type="checkbox" className="check" checked={t.done} disabled={busy === t.task_key || (t.done && t.status && t.status !== 'submitted')}
@@ -107,6 +114,9 @@ function TaskList({ title, tasks, busy, onToggle, mode, empty, className = '' })
             {mode === 'upcoming' && <div className={'countdown' + (n != null && n <= 3 ? ' soon' : '') + (n == null ? ' none' : '')}>{countdown(t.due_date)}</div>}
             <div className="task-actions">
               {auto ? <Link className="button sm primary" to={`/activity?date=${t.due_date}`}>{t.done ? 'View report' : 'Fill out report'}</Link>
+                : t.auto_key === 'weekly_commitment' ? <Link className="button sm primary" to={`/commit?week=${mondayOf(t.due_date)}`}>{t.done ? 'View commitment' : 'Commit now'}</Link>
+                : t.auto_key === 'registration' ? <Link className="button sm primary" to="/register">{t.done ? 'View answers' : 'Start questionnaire'}</Link>
+                : t.kind === 'weekly' && !t.auto_key ? <button className={'sm' + (t.status === 'logged_today' ? '' : ' primary')} disabled={busy === t.task_key} onClick={() => onToggle(t)}>{t.status === 'logged_today' ? 'Logged today ✓ (undo)' : 'Log one today'}</button>
                 : t.link_url ? <a className="button sm" href={t.link_url} target="_blank" rel="noreferrer">Open</a> : null}
             </div>
           </li>
@@ -119,7 +129,8 @@ function TaskList({ title, tasks, busy, onToggle, mode, empty, className = '' })
 
 export function describe(e) {
   switch (e.kind) {
-    case 'enrolled': return 'Enrolled in the 90-day program'
+    case 'enrolled': return 'Enrolled in 100 Days to Success'
+    case 'season': return `Season: ${e.from_value ? cap(e.from_value) + ' to ' : ''}${cap(e.to_value)}${e.reason ? ` (${e.reason})` : ''}`
     case 'color': return `Standing changed from ${cap(e.from_value)} to ${cap(e.to_value)}${e.reason ? ` (${e.reason})` : ''}`
     case 'warning_issued': return `Formal warning issued${e.reason ? `: ${e.reason}` : ''}`
     case 'warning_cleared': return `Formal warning cleared${e.reason ? ` (${e.reason})` : ''}`

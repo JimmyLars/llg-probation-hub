@@ -4,6 +4,9 @@ import { supabase, callFunction, fmtDate, fmtDateTime, dueDate, dayNumber, cap, 
 import { Card, ColorBadge, StatusBadge, WarningBadge, ErrorText, Empty, Stat, PageHeader } from '../ui.jsx'
 import { describe } from '../agent/AgentHome.jsx'
 import { ReportView } from '../ReportView.jsx'
+import { REG_QUESTIONS } from '../agent/Registration.jsx'
+import { CommitmentView } from '../agent/Commitment.jsx'
+import { SEASONS, SEASON_LABEL } from '../lib.js'
 
 export default function AdminAgent() {
   const { id } = useParams()
@@ -13,17 +16,20 @@ export default function AdminAgent() {
   const [cred, setCred] = useState(null)
 
   const load = useCallback(async () => {
-    const [a, reqs, reports, events, queue, tl] = await Promise.all([
+    const [a, reqs, reports, events, queue, tl, reg, commits, calls] = await Promise.all([
       supabase.from('agent_overview').select('*').eq('id', id).single(),
       supabase.from('agent_requirements').select('*, requirements(*)').eq('agent_id', id),
       supabase.from('daily_reports').select('*').eq('agent_id', id).order('report_date', { ascending: false }).limit(60),
       supabase.from('standing_events').select('*').eq('agent_id', id).order('created_at', { ascending: false }),
       supabase.from('ghl_sync_queue').select('*').eq('agent_id', id).order('id', { ascending: false }).limit(10),
       supabase.rpc('agent_task_list', { p_agent_id: id }),
+      supabase.from('agent_registrations').select('*').eq('agent_id', id).maybeSingle(),
+      supabase.from('weekly_commitments').select('*').eq('agent_id', id).order('week_start', { ascending: false }).limit(12),
+      supabase.from('recurring_tasks').select('id, title, weekdays, time_label').eq('is_call', true),
     ])
     if (a.error) return setErr(a.error)
     const unlocked = Object.fromEntries((tl.data ?? []).filter((t) => t.kind === 'requirement').map((t) => [t.ref_id, t]))
-    setD({ unlocked, agent: a.data, reqs: (reqs.data ?? []).filter((r) => r.requirements.is_active).sort((x, y) => x.requirements.sort - y.requirements.sort || (x.requirements.due_day ?? 999) - (y.requirements.due_day ?? 999)), reports: reports.data ?? [], events: events.data ?? [], queue: queue.data ?? [] })
+    setD({ unlocked, reg: reg.data, commits: commits.data ?? [], calls: calls.data ?? [], agent: a.data, reqs: (reqs.data ?? []).filter((r) => r.requirements.is_active).sort((x, y) => x.requirements.sort - y.requirements.sort || (x.requirements.due_day ?? 999) - (y.requirements.due_day ?? 999)), reports: reports.data ?? [], events: events.data ?? [], queue: queue.data ?? [] })
   }, [id])
   useEffect(() => { load() }, [load])
 
@@ -42,6 +48,20 @@ export default function AdminAgent() {
     if (status === 'pending' && r.status === 'submitted') { const n = window.prompt('Note to the agent (why it was sent back)', ''); if (n === null) return; admin_note = n || null }
     const patch = { status, admin_note, ...(status === 'verified' ? { verified_at: new Date().toISOString(), verified_by: (await supabase.auth.getUser()).data.user.id } : { verified_at: null, verified_by: null }) }
     const { error } = await supabase.from('agent_requirements').update(patch).eq('id', r.id)
+    if (error) setErr(error); else load()
+  }
+  async function setSeason(season) {
+    if (!window.confirm(`Move ${agent.full_name} to ${SEASON_LABEL[season]}? Tasks for that season will apply from today.`)) return
+    const { error } = await supabase.from('agents').update({ season, season_needs_review: false }).eq('id', id)
+    if (error) setErr(error); else load()
+  }
+  async function confirmSeason() {
+    const { error } = await supabase.from('agents').update({ season_needs_review: false }).eq('id', id)
+    if (error) setErr(error); else load()
+  }
+  async function resetDemo(licensed) {
+    if (!window.confirm(`Reset this demo agent to Day 1 as ${licensed ? 'LICENSED (Onboarding)' : 'UNLICENSED (Prelicensing)'}? All of its answers, reports and check-offs are erased.`)) return
+    const { error } = await supabase.rpc('admin_reset_demo', { p_agent_id: id, p_licensed: licensed })
     if (error) setErr(error); else load()
   }
   async function login(action) {
@@ -74,6 +94,46 @@ export default function AdminAgent() {
       </div>
 
       <div className="grid2">
+        <Card title="Season">
+          <div className="stack">
+            <div><span className="season-pill">{SEASON_LABEL[agent.season]}</span> <span className="muted small">since {fmtDate(agent.season_started_on)} · Day {day} of {agent.program_days}</span></div>
+            {agent.season_needs_review && <div className="notice"><div>{d.reg?.licensed ? 'Agent says they are already licensed.' : 'Agent\'s licensing answer differs from their season.'} Confirm the season or correct it.</div><div className="row"><button className="primary sm" onClick={confirmSeason}>Confirm {SEASON_LABEL[agent.season]}</button></div></div>}
+            <div><div className="muted small">Move to season</div><div className="row">{SEASONS.map((s) => <button key={s} className={'sm' + (agent.season === s ? ' primary' : '')} disabled={agent.season === s} onClick={() => setSeason(s)}>{SEASON_LABEL[s]}</button>)}</div></div>
+            <p className="muted small">Seasons advance automatically when the agent checks off Obtain State License and their third insurance contract. Changes are logged in the history below.</p>
+            {agent.email.endsWith('@example.com') && <div><div className="muted small">Demo agent</div><div className="row"><button className="sm" onClick={() => resetDemo(false)}>Reset as unlicensed</button><button className="sm" onClick={() => resetDemo(true)}>Reset as licensed</button></div></div>}
+          </div>
+        </Card>
+        <Card title="Licensing and contracting">
+          <ul className="list">
+            {d.reqs.filter((r) => ['licensing', 'contracting'].includes(r.requirements.category)).map((r) => (
+              <li key={r.id}><span>{r.status !== 'pending' ? '✓ ' : '○ '}{r.requirements.title}{r.agent_note && r.requirements.auto_key === 'contract' ? `: ${r.agent_note}` : ''}</span>
+                <span className="muted small">{r.status === 'pending' ? 'Open' : r.status === 'submitted' ? 'Agent checked off' : cap(r.status)}</span></li>
+            ))}
+          </ul>
+        </Card>
+      </div>
+
+      <div className="grid2">
+        <Card title="Tell Us About Yourself (registration)">
+          {!d.reg ? <Empty>Not submitted yet.</Empty> : (
+            <dl className="answers">
+              <dt>Licensed already?</dt><dd>{d.reg.licensed ? 'Yes' : 'No'}</dd>
+              {REG_QUESTIONS.map(([k, q]) => <div key={k}><dt>{q}</dt><dd>{d.reg.answers?.[k] || <span className="muted">—</span>}</dd></div>)}
+              <dd className="muted small">Submitted {fmtDateTime(d.reg.submitted_at)}</dd>
+            </dl>
+          )}
+        </Card>
+        <Card title="Weekly commitments">
+          {!d.commits.length ? <Empty>None yet.</Empty> : d.commits.map((c, i) => (
+            <details key={c.id} className="report-item" open={i === 0}>
+              <summary><strong>Week of {fmtDate(c.week_start)}</strong> <span className="muted small">· {(c.call_ids ?? []).length} calls</span></summary>
+              <CommitmentView c={c} calls={d.calls} />
+            </details>
+          ))}
+        </Card>
+      </div>
+
+      <div className="grid2">
         <Card title="Standing">
           {agent.status === 'active' ? (
             <div className="stack">
@@ -92,7 +152,7 @@ export default function AdminAgent() {
                   : <p className="small muted">Formal warnings are turned off until the business rules are finalized.</p>}
               </div>
               <div>
-                <div className="muted small">Close probation</div>
+                <div className="muted small">Close program</div>
                 <div className="row">
                   <button className="primary" onClick={() => standing({ p_status: 'graduated' }, 'Graduation note?')}>Graduate</button>
                   <button className="danger" onClick={() => standing({ p_status: 'released' }, 'Reason for release?')}>Release</button>
@@ -100,7 +160,7 @@ export default function AdminAgent() {
               </div>
             </div>
           ) : (
-            <div className="stack"><p>Probation {agent.status} on {fmtDate(agent.closed_at)}.</p><button onClick={() => standing({ p_status: 'active' }, 'Reason for reopening?')}>Reopen as active</button></div>
+            <div className="stack"><p>Program {agent.status} on {fmtDate(agent.closed_at)}.</p><button onClick={() => standing({ p_status: 'active' }, 'Reason for reopening?')}>Reopen as active</button></div>
           )}
         </Card>
 
@@ -119,7 +179,7 @@ export default function AdminAgent() {
 
       <Card title="Tasks and deadlines">
         <table>
-          <thead><tr><th>Task</th><th>Due</th><th>Status</th><th>Actions</th></tr></thead>
+          <thead><tr><th>Task</th><th>Season</th><th>Due</th><th>Status</th><th>Actions</th></tr></thead>
           <tbody>
             {d.reqs.map((r) => {
               const u = d.unlocked[r.id]
@@ -132,7 +192,8 @@ export default function AdminAgent() {
                   <td><strong>{r.requirements.title}</strong> <span className="muted small">{cap(r.requirements.category)}</span>
                     {r.agent_note && <div className="small note">Agent: {r.agent_note}</div>}
                     {r.admin_note && <div className="small muted">Admin note: {r.admin_note}</div>}</td>
-                  <td className={late ? 'late' : ''}>{locked ? <span className="muted small">Locked until {prereq?.requirements.title ?? 'prerequisite'} is done</span>
+                  <td className="small">{SEASON_LABEL[r.requirements.season] ?? '—'}</td>
+                  <td className={late ? 'late' : ''}>{locked ? <span className="muted small">{['enrollment', 'all', agent.season].includes(r.requirements.season) ? `Locked until ${prereq?.requirements.title ?? 'prerequisite'} is done` : `Not in current season`}</span>
                     : due ? fmtDate(due) : <span className="muted">No deadline</span>}</td>
                   <td><span className={`pill r-${r.status}`}>{r.status === 'submitted' ? 'Awaiting review' : cap(r.status)}</span>{r.verified_at && <div className="small muted">{fmtDate(r.verified_at)}</div>}</td>
                   <td className="row">

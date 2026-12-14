@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { supabase, fmtDate } from '../lib.js'
+import { supabase, fmtDate, cap } from '../lib.js'
 import { Card, ColorBadge, StatusBadge, WarningBadge, Stat, Progress, Empty, ErrorText, PageHeader } from '../ui.jsx'
 
 export default function AdminDashboard() {
@@ -48,11 +48,12 @@ export default function AdminDashboard() {
         </div>
         {!list.length ? <Empty>No agents match.</Empty> : (
           <table className="clickable">
-            <thead><tr><th>Agent</th><th>Day</th><th>Standing</th><th>Suggested</th><th>Requirements</th><th>Overdue tasks</th><th>Days overdue</th><th>Last report</th><th>Login</th></tr></thead>
+            <thead><tr><th>Agent</th><th>Season</th><th>Day</th><th>Standing</th><th>Suggested</th><th>Requirements</th><th>Overdue tasks</th><th>Days overdue</th><th>Last report</th><th>Login</th></tr></thead>
             <tbody>
               {list.map((a) => (
                 <tr key={a.id} className={`stripe s-${a.status === 'active' ? a.color : a.status}`}>
                   <td><Link to={`/agents/${a.id}`}><strong>{a.full_name}</strong></Link><div className="muted small">{a.email}{a.upline ? ' · ' + a.upline : ''}</div></td>
+                  <td>{a.status === 'active' ? <><span className="season-pill">{cap(a.season)}</span>{a.season_needs_review && <div className="small late">Confirm season</div>}{!a.registered && <div className="small muted">Not registered</div>}</> : '—'}</td>
                   <td>{a.status === 'active' ? `${a.day_number}/${a.program_days}` : fmtDate(a.closed_at)}<div className="small muted">from {fmtDate(a.start_date)}</div></td>
                   <td>{a.status === 'active' ? <><ColorBadge color={a.color} /> <WarningBadge on={a.warning} /></> : <StatusBadge status={a.status} />}</td>
                   <td>{a.suggested_color && <span className={a.suggested_color !== a.color ? 'flag' : ''}><ColorBadge color={a.suggested_color} small /></span>}</td>

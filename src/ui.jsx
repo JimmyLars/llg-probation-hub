@@ -84,3 +84,19 @@ export function PageHeader({ title, eyebrow, actions, children }) {
     </div>
   )
 }
+
+// Current season of the 100 Days to Success program, shown above the standing banner.
+const SEASON_STEPS = [['prelicensing', 'Prelicensing', 'Until your state license'], ['onboarding', 'Onboarding', 'Until 3 carrier contracts'], ['training', 'Training', 'Through Day 100']]
+export function SeasonTrack({ season, day, days }) {
+  const idx = SEASON_STEPS.findIndex(([k]) => k === season)
+  return (
+    <div className="season-track" aria-label={`Current season: ${season}`}>
+      {SEASON_STEPS.map(([k, label, sub], i) => (
+        <div key={k} className={'season-step' + (i === idx ? ' current' : i < idx ? ' past' : '')}>
+          <div className="ss-num">{i < idx ? '✓' : i + 1}</div>
+          <div><div className="ss-label">{label}{i === idx && <span className="ss-now">Current season</span>}</div><div className="ss-sub">{sub}</div></div>
+        </div>
+      ))}
+    </div>
+  )
+}

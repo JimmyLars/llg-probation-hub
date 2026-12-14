@@ -36,7 +36,7 @@ export default function Login() {
         <div className="lb-copy">
           <div className="lb-rule" />
           <h1>{BRAND.program}</h1>
-          <p>Your first 90 days, measured clearly. Track requirements, activity and standing in one place.</p>
+          <p>Your first 100 days, step by step: Prelicensing, Onboarding and Training, with every task and deadline in one place.</p>
           <ul className="lb-legend">
             <li><i className="dot g" />Green: on track</li>
             <li><i className="dot y" />Yellow: needs attention</li>
