@@ -9,3 +9,7 @@ Standalone app that is the source of truth for new-agent probation standing (Gre
 - `supabase/functions/admin-users`: admin-only login creation and password resets (sign-up is invite-only).
 
 Vercel environment variables: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` (publishable key is public by design).
+
+## Deploying
+
+Push to `main`. Vercel (team "Jim Larsen's projects", project `llg-probation-hub`) builds and deploys automatically; the result appears as the "Vercel" commit status on GitHub.
