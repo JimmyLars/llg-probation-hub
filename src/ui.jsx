@@ -60,18 +60,15 @@ export function Stat({ label, value, tone }) {
     </div>
   )
 }
-// TEMPORARY brand mark. Replace /public/logo.svg (and favicon.svg) with the official LLG logo.
+// Official LLG brand assets (see /brand/BRAND.md). Monogram for compact use, full wordmark elsewhere.
 export function Logo({ size }) {
-  return <img src="/logo.svg" alt="Larsen Life Group" className={'logo' + (size ? ' logo-' + size : '')} />
+  return <img src="/brand/monogram.png" alt="Larsen Life Group" className={'logo' + (size ? ' logo-' + size : '')} />
 }
-export function Wordmark({ light, sub }) {
+export function Wordmark({ light, sub, size }) {
   return (
-    <div className={'wordmark' + (light ? ' light' : '')}>
-      <Logo />
-      <div>
-        <div className="wm-name">Larsen Life Group</div>
-        {sub && <div className="wm-sub">{sub}</div>}
-      </div>
+    <div className={'wordmark' + (light ? ' light' : '') + (size ? ' wm-' + size : '')}>
+      <img src={light ? '/brand/wordmark-light.png' : '/brand/wordmark-dark.png'} alt="Larsen Life Group" className="wm-img" />
+      {sub && <div className="wm-sub">{sub}</div>}
     </div>
   )
 }

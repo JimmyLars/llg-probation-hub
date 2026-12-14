@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { supabase, BRAND } from './lib.js'
-import { Logo, ErrorText } from './ui.jsx'
+import { Wordmark, ErrorText } from './ui.jsx'
 
 export default function Login() {
   const [mode, setMode] = useState('signin')
@@ -32,8 +32,9 @@ export default function Login() {
   return (
     <div className="login">
       <section className="login-brand">
-        <div className="lb-top"><Logo size="lg" /><div className="lb-org">{BRAND.org}</div></div>
+        <div className="lb-top"><Wordmark light size="lg" /></div>
         <div className="lb-copy">
+          <div className="lb-rule" />
           <h1>{BRAND.program}</h1>
           <p>Your first 90 days, measured clearly. Track requirements, activity and standing in one place.</p>
           <ul className="lb-legend">

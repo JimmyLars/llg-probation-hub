@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { BrowserRouter, Routes, Route, NavLink, Navigate, useNavigate } from 'react-router-dom'
 import { supabase, configured, BRAND } from './lib.js'
-import { Logo, Wordmark, ErrorText } from './ui.jsx'
+import { Wordmark, ErrorText } from './ui.jsx'
 import Login from './Login.jsx'
 import AgentHome from './agent/AgentHome.jsx'
 import AgentRequirements from './agent/AgentRequirements.jsx'
@@ -34,7 +34,7 @@ export default function App() {
       .then(({ data, error }) => { if (error) setErr(error); setProfile(data ?? { role: 'none', email: session.user.email }) })
   }, [session])
 
-  if (!configured) return <div className="center"><div className="card narrow"><Logo /><h2>{BRAND.program}</h2><p>The app is not connected to its database yet.</p></div></div>
+  if (!configured) return <div className="center"><div className="card narrow"><Wordmark /><h2>{BRAND.program}</h2><p>The app is not connected to its database yet.</p></div></div>
   if (session === undefined || (session && !profile)) return <div className="center muted">Loading…</div>
   if (!session) return <Login />
 
