@@ -1,0 +1,98 @@
+import { useEffect, useState } from 'react'
+import { BrowserRouter, Routes, Route, NavLink, Navigate, useNavigate } from 'react-router-dom'
+import { supabase, configured, BRAND } from './lib.js'
+import { Logo, ErrorText } from './ui.jsx'
+import Login from './Login.jsx'
+import AgentHome from './agent/AgentHome.jsx'
+import AgentRequirements from './agent/AgentRequirements.jsx'
+import AgentActivity from './agent/AgentActivity.jsx'
+import Resources from './Resources.jsx'
+import Account from './Account.jsx'
+import AdminDashboard from './admin/AdminDashboard.jsx'
+import AdminAgent from './admin/AdminAgent.jsx'
+import AdminEnroll from './admin/AdminEnroll.jsx'
+import AdminProgram from './admin/AdminProgram.jsx'
+import AdminResources from './admin/AdminResources.jsx'
+import AdminIntegration from './admin/AdminIntegration.jsx'
+import AdminUsers from './admin/AdminUsers.jsx'
+
+export default function App() {
+  const [session, setSession] = useState(undefined)
+  const [profile, setProfile] = useState(null)
+  const [err, setErr] = useState(null)
+
+  useEffect(() => {
+    if (!configured) return
+    supabase.auth.getSession().then(({ data }) => setSession(data.session))
+    const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession(s))
+    return () => data.subscription.unsubscribe()
+  }, [])
+
+  useEffect(() => {
+    if (!session) { setProfile(null); return }
+    supabase.from('profiles').select('*').eq('id', session.user.id).maybeSingle()
+      .then(({ data, error }) => { if (error) setErr(error); setProfile(data ?? { role: 'none', email: session.user.email }) })
+  }, [session])
+
+  if (!configured) return <div className="center"><div className="card narrow"><Logo /><h2>{BRAND.program}</h2><p>The app is not connected to its database yet.</p></div></div>
+  if (session === undefined || (session && !profile)) return <div className="center muted">Loading…</div>
+  if (!session) return <Login />
+
+  return (
+    <BrowserRouter>
+      <Shell profile={profile}>
+        <ErrorText error={err} />
+        {profile.role === 'admin' ? (
+          <Routes>
+            <Route path="/" element={<AdminDashboard />} />
+            <Route path="/agents/new" element={<AdminEnroll />} />
+            <Route path="/agents/:id" element={<AdminAgent />} />
+            <Route path="/program" element={<AdminProgram />} />
+            <Route path="/resources" element={<AdminResources />} />
+            <Route path="/integration" element={<AdminIntegration />} />
+            <Route path="/users" element={<AdminUsers />} />
+            <Route path="/account" element={<Account />} />
+            <Route path="*" element={<Navigate to="/" />} />
+          </Routes>
+        ) : profile.role === 'agent' ? (
+          <Routes>
+            <Route path="/" element={<AgentHome />} />
+            <Route path="/requirements" element={<AgentRequirements />} />
+            <Route path="/activity" element={<AgentActivity />} />
+            <Route path="/resources" element={<Resources />} />
+            <Route path="/account" element={<Account />} />
+            <Route path="*" element={<Navigate to="/" />} />
+          </Routes>
+        ) : (
+          <div className="card narrow">
+            <h2>You're signed in, but not enrolled yet</h2>
+            <p>Your account ({profile.email}) isn't linked to a probation enrollment. Ask your LLG administrator to enroll you with this exact email address, then sign in again.</p>
+          </div>
+        )}
+      </Shell>
+    </BrowserRouter>
+  )
+}
+
+function Shell({ profile, children }) {
+  const nav = useNavigate()
+  const links = profile.role === 'admin'
+    ? [['/', 'Agents'], ['/agents/new', 'Enroll agent'], ['/program', 'Program'], ['/resources', 'Resources'], ['/integration', 'GHL integration'], ['/users', 'Users']]
+    : profile.role === 'agent'
+      ? [['/', 'My standing'], ['/requirements', 'Requirements'], ['/activity', 'Activity'], ['/resources', 'Resources']]
+      : []
+  return (
+    <div className="shell">
+      <aside>
+        <div className="brand"><Logo /><div><strong>{BRAND.org}</strong><small>{BRAND.program}</small></div></div>
+        <div className="portal-label">{profile.role === 'admin' ? 'Admin Portal' : profile.role === 'agent' ? 'Agent Portal' : ''}</div>
+        <nav>{links.map(([to, label]) => <NavLink key={to} to={to} end>{label}</NavLink>)}</nav>
+        <div className="me">
+          <NavLink to="/account">{profile.full_name || profile.email}</NavLink>
+          <button className="link" onClick={async () => { await supabase.auth.signOut(); nav('/') }}>Sign out</button>
+        </div>
+      </aside>
+      <main>{children}</main>
+    </div>
+  )
+}

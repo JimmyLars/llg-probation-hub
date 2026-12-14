@@ -1,0 +1,57 @@
+import { createClient } from '@supabase/supabase-js'
+import config from './config.js'
+
+export const supabase = createClient(config.supabaseUrl, config.supabaseKey)
+export const configured = !!config.supabaseUrl && !config.supabaseUrl.includes('YOUR_')
+
+export const BRAND = {
+  org: 'Larsen Life Group',
+  program: '90-Day Probationary Hub',
+}
+
+export const COLORS = ['green', 'yellow', 'red']
+export const STATUSES = ['active', 'graduated', 'released']
+export const CATEGORIES = ['training', 'licensing', 'activity', 'compliance', 'milestone']
+export const RESOURCE_CATEGORIES = ['Onboarding', 'Training calls', 'Scheduling', 'Branding', 'Documentation']
+
+// Mirrors public.ghl_desired_tags in the database (the contract with GHL).
+export const ALL_TAGS = ['Probation - Active', 'Probation - Green', 'Probation - Yellow', 'Probation - Red',
+  'Probation - Warning', 'Probation - Graduated', 'Probation - Released']
+export function desiredTags(a) {
+  if (a.status === 'graduated') return ['Probation - Graduated']
+  if (a.status === 'released') return ['Probation - Released']
+  const t = ['Probation - Active', 'Probation - ' + cap(a.color)]
+  if (a.warning) t.push('Probation - Warning')
+  return t
+}
+
+export const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : '')
+export const fmtDate = (d) => (d ? new Date(d.length === 10 ? d + 'T12:00:00' : d).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '')
+export const fmtDateTime = (d) => (d ? new Date(d).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '')
+export const today = () => new Date().toLocaleDateString('en-CA')
+
+export function dayNumber(agent) {
+  const start = new Date(agent.start_date + 'T00:00:00')
+  const now = new Date(today() + 'T00:00:00')
+  const d = Math.floor((now - start) / 86400000) + 1
+  return Math.max(0, Math.min(d, agent.program_days || 90))
+}
+export function dueDate(agent, dueDay) {
+  const d = new Date(agent.start_date + 'T12:00:00')
+  d.setDate(d.getDate() + dueDay - 1)
+  return d.toLocaleDateString('en-CA')
+}
+export function weekStart() {
+  const d = new Date(); d.setDate(d.getDate() - 6)
+  return d.toLocaleDateString('en-CA')
+}
+
+export async function callFunction(name, body) {
+  const { data, error } = await supabase.functions.invoke(name, { body })
+  if (error) {
+    let msg = error.message
+    try { const j = await error.context.json(); msg = j.error || msg } catch { /* ignore */ }
+    throw new Error(msg)
+  }
+  return data
+}
