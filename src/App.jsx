@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { BrowserRouter, Routes, Route, NavLink, Navigate, useNavigate } from 'react-router-dom'
 import { supabase, configured, BRAND } from './lib.js'
-import { Logo, ErrorText } from './ui.jsx'
+import { Logo, Wordmark, ErrorText } from './ui.jsx'
 import Login from './Login.jsx'
 import AgentHome from './agent/AgentHome.jsx'
 import AgentRequirements from './agent/AgentRequirements.jsx'
@@ -84,7 +84,7 @@ function Shell({ profile, children }) {
   return (
     <div className="shell">
       <aside>
-        <div className="brand"><Logo /><div><strong>{BRAND.org}</strong><small>{BRAND.program}</small></div></div>
+        <Wordmark light sub={BRAND.program} />
         <div className="portal-label">{profile.role === 'admin' ? 'Admin Portal' : profile.role === 'agent' ? 'Agent Portal' : ''}</div>
         <nav>{links.map(([to, label]) => <NavLink key={to} to={to} end>{label}</NavLink>)}</nav>
         <div className="me">

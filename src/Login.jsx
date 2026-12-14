@@ -30,11 +30,24 @@ export default function Login() {
   }
 
   return (
-    <div className="center login">
+    <div className="login">
+      <section className="login-brand">
+        <div className="lb-top"><Logo size="lg" /><div className="lb-org">{BRAND.org}</div></div>
+        <div className="lb-copy">
+          <h1>{BRAND.program}</h1>
+          <p>Your first 90 days, measured clearly. Track requirements, activity and standing in one place.</p>
+          <ul className="lb-legend">
+            <li><i className="dot g" />Green: on track</li>
+            <li><i className="dot y" />Yellow: needs attention</li>
+            <li><i className="dot r" />Red: at risk</li>
+          </ul>
+        </div>
+        <div className="lb-foot">Secure access for LLG agents and leadership</div>
+      </section>
+      <section className="login-form">
       <form className="card narrow" onSubmit={submit}>
-        <Logo />
-        <h2>{BRAND.program}</h2>
-        <p className="muted">{BRAND.org}</p>
+        <h2>{mode === 'reset' ? 'Reset your password' : 'Sign in'}</h2>
+        <p className="muted">{mode === 'reset' ? 'We will email you a reset link.' : 'Welcome back. Use the email your administrator enrolled.'}</p>
         {mode === 'signup' && <label>Full name<input value={name} onChange={(e) => setName(e.target.value)} required /></label>}
         <label>Email<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" /></label>
         {mode !== 'reset' && <label>Password<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8} autoComplete={mode === 'signin' ? 'current-password' : 'new-password'} /></label>}
@@ -47,6 +60,7 @@ export default function Login() {
         </div>
         <p className="muted small">Access is by invitation. Your administrator gives you a temporary password after enrolling you.</p>
       </form>
+      </section>
     </div>
   )
 }

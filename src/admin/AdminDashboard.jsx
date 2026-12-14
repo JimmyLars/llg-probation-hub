@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase, fmtDate } from '../lib.js'
-import { Card, ColorBadge, StatusBadge, WarningBadge, Stat, Progress, Empty, ErrorText } from '../ui.jsx'
+import { Card, ColorBadge, StatusBadge, WarningBadge, Stat, Progress, Empty, ErrorText, PageHeader } from '../ui.jsx'
 
 export default function AdminDashboard() {
   const [rows, setRows] = useState(null)
@@ -26,7 +26,7 @@ export default function AdminDashboard() {
 
   return (
     <>
-      <div className="row spread"><h1>Agents</h1><Link className="button primary" to="/agents/new">Enroll agent</Link></div>
+      <PageHeader eyebrow="Admin Portal" title="Agents" actions={<Link className="button primary" to="/agents/new">Enroll agent</Link>} />
       <ErrorText error={err} />
       <div className="stats">
         <Stat label="Active" value={active.length} />
@@ -51,7 +51,7 @@ export default function AdminDashboard() {
             <thead><tr><th>Agent</th><th>Day</th><th>Standing</th><th>Suggested</th><th>Requirements</th><th>Overdue</th><th>Activity pace</th><th>Login</th></tr></thead>
             <tbody>
               {list.map((a) => (
-                <tr key={a.id}>
+                <tr key={a.id} className={`stripe s-${a.status === 'active' ? a.color : a.status}`}>
                   <td><Link to={`/agents/${a.id}`}><strong>{a.full_name}</strong></Link><div className="muted small">{a.email}{a.upline ? ' · ' + a.upline : ''}</div></td>
                   <td>{a.status === 'active' ? `${a.day_number}/${a.program_days}` : fmtDate(a.closed_at)}<div className="small muted">from {fmtDate(a.start_date)}</div></td>
                   <td>{a.status === 'active' ? <><ColorBadge color={a.color} /> <WarningBadge on={a.warning} /></> : <StatusBadge status={a.status} />}</td>

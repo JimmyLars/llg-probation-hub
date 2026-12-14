@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { useAgentData, weekTotals } from './data.js'
-import { Card, ColorBadge, StatusBadge, WarningBadge, Progress, Stat, ErrorText, Empty } from '../ui.jsx'
+import { Card, StatusBadge, WarningBadge, Progress, Stat, ErrorText, Empty, StandingBanner, PageHeader } from '../ui.jsx'
 import { fmtDate, dueDate, dayNumber, cap, fmtDateTime } from '../lib.js'
 
 const COLOR_COPY = {
@@ -21,22 +21,15 @@ export default function AgentHome() {
 
   return (
     <>
-      <h1>Welcome, {agent.full_name.split(' ')[0]}</h1>
+      <PageHeader eyebrow="Agent Portal" title={`Welcome, ${agent.full_name.split(' ')[0]}`} />
       {agent.status !== 'active' ? (
         <Card className="hero"><StatusBadge status={agent.status} /><p>Your probationary period is {agent.status === 'graduated' ? 'complete. Congratulations!' : 'closed.'}</p></Card>
       ) : (
-        <div className={`card hero standing-${agent.color}`}>
-          <div className="hero-row">
-            <div>
-              <div className="muted small">Current standing</div>
-              <div className="row"><ColorBadge color={agent.color} /><WarningBadge on={agent.warning} /></div>
-              <p>{COLOR_COPY[agent.color]}</p>
-              {agent.warning && <p className="warn-text">A formal warning is on file{agent.warning_reason ? `: ${agent.warning_reason}` : ''}.</p>}
-            </div>
-            <div className="daybox"><div className="v">Day {day}</div><div className="l">of {agent.program_days}</div></div>
-          </div>
+        <StandingBanner color={agent.color} aside={<div className="daybox"><div className="v">Day {day}</div><div className="l">of {agent.program_days}</div></div>}>
+          <p className="sb-copy">{COLOR_COPY[agent.color]}</p>
+          {agent.warning && <p className="sb-warn"><WarningBadge on /> {agent.warning_reason}</p>}
           <Progress value={day} max={agent.program_days} label={`Started ${fmtDate(agent.start_date)} · ends ${fmtDate(dueDate(agent, agent.program_days))}`} />
-        </div>
+        </StandingBanner>
       )}
 
       <div className="stats">

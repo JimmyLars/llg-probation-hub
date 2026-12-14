@@ -2,7 +2,21 @@ import { cap } from './lib.js'
 
 export function ColorBadge({ color, small }) {
   if (!color) return null
-  return <span className={`badge c-${color}${small ? ' sm' : ''}`}>{cap(color)}</span>
+  return <span className={`badge c-${color}${small ? ' sm' : ''}`}><i className="dot" />{cap(color)}</span>
+}
+
+const STANDING_LABEL = { green: 'On track', yellow: 'Needs attention', red: 'At risk' }
+export function StandingBanner({ color, children, aside }) {
+  return (
+    <div className={`standing-banner sb-${color}`}>
+      <div className="sb-main">
+        <div className="sb-eyebrow">Current standing</div>
+        <div className="sb-title"><span className="sb-color">{cap(color)}</span><span className="sb-label">{STANDING_LABEL[color]}</span></div>
+        {children}
+      </div>
+      {aside && <div className="sb-aside">{aside}</div>}
+    </div>
+  )
 }
 export function StatusBadge({ status }) {
   return <span className={`badge s-${status}`}>{cap(status)}</span>
@@ -46,7 +60,30 @@ export function Stat({ label, value, tone }) {
     </div>
   )
 }
-export function Logo() {
-  // Placeholder brand mark; replace /public/logo.svg with the real LLG logo.
-  return <img src="/logo.svg" alt="Larsen Life Group" className="logo" />
+// TEMPORARY brand mark. Replace /public/logo.svg (and favicon.svg) with the official LLG logo.
+export function Logo({ size }) {
+  return <img src="/logo.svg" alt="Larsen Life Group" className={'logo' + (size ? ' logo-' + size : '')} />
+}
+export function Wordmark({ light, sub }) {
+  return (
+    <div className={'wordmark' + (light ? ' light' : '')}>
+      <Logo />
+      <div>
+        <div className="wm-name">Larsen Life Group</div>
+        {sub && <div className="wm-sub">{sub}</div>}
+      </div>
+    </div>
+  )
+}
+export function PageHeader({ title, eyebrow, actions, children }) {
+  return (
+    <div className="page-header">
+      <div>
+        {eyebrow && <div className="eyebrow">{eyebrow}</div>}
+        <h1>{title}</h1>
+        {children}
+      </div>
+      {actions && <div className="row">{actions}</div>}
+    </div>
+  )
 }

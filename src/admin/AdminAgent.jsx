@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { supabase, callFunction, fmtDate, fmtDateTime, dueDate, dayNumber, cap, desiredTags, weekStart } from '../lib.js'
-import { Card, ColorBadge, StatusBadge, WarningBadge, Progress, ErrorText, Empty, Stat } from '../ui.jsx'
+import { Card, ColorBadge, StatusBadge, WarningBadge, Progress, ErrorText, Empty, Stat, PageHeader } from '../ui.jsx'
 import { describe } from '../agent/AgentHome.jsx'
 
 export default function AdminAgent() {
@@ -56,13 +56,11 @@ export default function AdminAgent() {
 
   return (
     <>
-      <div className="row spread">
-        <div>
-          <h1>{agent.full_name}</h1>
-          <p className="muted">{agent.email}{agent.phone ? ' · ' + agent.phone : ''}{agent.upline ? ' · upline ' + agent.upline : ''}</p>
-        </div>
-        <div className="row">{agent.status === 'active' ? <><ColorBadge color={agent.color} /><WarningBadge on={agent.warning} /></> : <StatusBadge status={agent.status} />}</div>
-      </div>
+      <PageHeader eyebrow="Agent record" title={agent.full_name}
+        actions={agent.status === 'active' ? <><ColorBadge color={agent.color} /><WarningBadge on={agent.warning} /></> : <StatusBadge status={agent.status} />}>
+        <p className="muted">{agent.email}{agent.phone ? ' · ' + agent.phone : ''}{agent.upline ? ' · upline ' + agent.upline : ''}</p>
+      </PageHeader>
+      {agent.status === 'active' && <div className={`standing-strip sb-${agent.color}`}><span>{cap(agent.color)}</span> Day {day} of {agent.program_days}</div>}
       {params.get('new') && !agent.user_id && <p className="notice">Enrolled. Next: create the agent's login below and share the temporary password with them.</p>}
       <ErrorText error={err} />
 
