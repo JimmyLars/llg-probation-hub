@@ -20,7 +20,7 @@ export default function Help() {
           <div className="help-kicker">Human support</div>
           <h2>Talk to the LLG team</h2>
           <p>For account issues, program questions or anything the AI Mentor can't answer.</p>
-          <a className="button lg" href={HELP.humanSupportUrl} target="_blank" rel="noreferrer">Get human support</a>
+          <a className="button lg" href={HELP.humanSupportUrl} target="_blank" rel="noreferrer">Check Out the Help Page</a>
         </div>
       </div>
     </>

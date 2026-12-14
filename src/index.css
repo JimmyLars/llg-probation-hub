@@ -311,3 +311,15 @@ label.inline { flex-direction: row; align-items: center; gap: 8px; }
   .task-actions { width: 100%; padding-left: 36px; }
   .yesno { flex-direction: column; align-items: flex-start; }
 }
+
+/* Revision 2: upcoming countdowns, completed list, featured resource */
+.countdown { flex: none; font-weight: 700; font-size: .82rem; padding: 4px 10px; border-radius: 999px; background: #f0f0ee; color: var(--ink-2); white-space: nowrap; }
+.countdown.soon { background: var(--yellow-bg); color: var(--yellow); }
+.countdown.none { background: transparent; color: var(--muted); font-weight: 500; }
+details.completed { margin: -4px 0 20px; padding: 0 4px; }
+details.completed > summary { color: var(--muted); font-size: .9rem; margin-bottom: 6px; }
+details.completed .task-list { background: var(--card); border-radius: var(--radius); padding: 4px 18px; }
+.featured-resource { display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap; background: var(--black); color: #eaeaea; border-radius: var(--radius); padding: 24px 28px; margin: 0 0 20px; border-left: 6px solid var(--llg-yellow); }
+.featured-resource h2 { color: #fff; margin: 4px 0; }
+.featured-resource p { margin: 0; color: #bdbdbd; }
+@media (max-width: 900px) { .countdown { margin-left: 36px; } }

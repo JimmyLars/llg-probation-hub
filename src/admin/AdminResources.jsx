@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { supabase, RESOURCE_CATEGORIES } from '../lib.js'
 import { Card, ErrorText } from '../ui.jsx'
 
-const blank = { title: '', url: '', category: 'Onboarding', description: '', sort: 100, is_active: true }
+const blank = { title: '', url: '', category: 'Onboarding', description: '', sort: 100, is_active: true, featured: false }
 
 export default function AdminResources() {
   const [rows, setRows] = useState([])
@@ -37,6 +37,7 @@ export default function AdminResources() {
             <label className="full">URL<input value={edit.url ?? ''} onChange={(e) => setEdit({ ...edit, url: e.target.value })} placeholder="https://" /></label>
             <label className="full">Description<input value={edit.description ?? ''} onChange={(e) => setEdit({ ...edit, description: e.target.value })} /></label>
             <label>Sort order<input type="number" value={edit.sort} onChange={(e) => setEdit({ ...edit, sort: e.target.value })} /></label>
+            <label className="check"><input type="checkbox" checked={!!edit.featured} onChange={(e) => setEdit({ ...edit, featured: e.target.checked })} /> Featured (shown at the top)</label>
             <label className="check"><input type="checkbox" checked={edit.is_active} onChange={(e) => setEdit({ ...edit, is_active: e.target.checked })} /> Visible to agents</label>
             <div className="row full"><button className="primary">Save</button><button type="button" onClick={() => setEdit(null)}>Cancel</button></div>
           </form>
@@ -46,7 +47,7 @@ export default function AdminResources() {
           <tbody>
             {rows.map((r) => (
               <tr key={r.id} className={r.is_active ? '' : 'dim'}>
-                <td>{r.category}</td><td><strong>{r.title}</strong>{r.description && <div className="muted small">{r.description}</div>}</td>
+                <td>{r.category}</td><td><strong>{r.title}</strong>{r.featured && <span className="tag bonus-tag" style={{ marginLeft: 8 }}>Featured</span>}{r.description && <div className="muted small">{r.description}</div>}</td>
                 <td className="small">{r.url ? <a href={r.url} target="_blank" rel="noreferrer">{r.url}</a> : <span className="muted">none</span>}</td>
                 <td>{r.is_active ? 'Yes' : 'No'}</td>
                 <td className="row"><button className="sm" onClick={() => setEdit({ ...r })}>Edit</button><button className="sm" onClick={() => remove(r)}>Delete</button></td>

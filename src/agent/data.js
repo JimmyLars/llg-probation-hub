@@ -20,10 +20,13 @@ const mins = (t) => { const m = /(\d+):(\d+)\s*(AM|PM)/i.exec(t ?? ''); return m
 
 export function splitTasks(tasks) {
   const t = today()
-  const sort = (a, b) => a.due_date.localeCompare(b.due_date) || Number(b.mandatory) - Number(a.mandatory) || a.title.localeCompare(b.title)
-  const pastDue = tasks.filter((x) => x.mandatory && !x.done && x.due_date < t).sort(sort)
-  const todays = tasks.filter((x) => x.due_date === t).sort((a, b) => mins(a.time_label) - mins(b.time_label) || a.title.localeCompare(b.title))
-  return { pastDue, todays }
+  const byDue = (a, b) => (a.due_date ?? '9999').localeCompare(b.due_date ?? '9999') || Number(b.mandatory) - Number(a.mandatory) || a.title.localeCompare(b.title)
+  const open = tasks.filter((x) => !x.done)
+  const pastDue = open.filter((x) => x.mandatory && x.due_date && x.due_date < t).sort(byDue)
+  const dueToday = open.filter((x) => x.due_date === t).sort((a, b) => mins(a.time_label) - mins(b.time_label) || a.title.localeCompare(b.title))
+  const upcoming = open.filter((x) => x.kind === 'requirement' && (!x.due_date || x.due_date > t)).sort(byDue)
+  const doneToday = tasks.filter((x) => x.done && (x.due_date === t || (x.kind === 'requirement' && x.status === 'submitted')))
+  return { pastDue, dueToday, upcoming, doneToday }
 }
 
 // Completing a task: one-time requirements are submitted for admin review; recurring tasks are checked off for that date.

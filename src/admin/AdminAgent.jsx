@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
-import { supabase, callFunction, fmtDate, fmtDateTime, dueDate, dayNumber, cap, desiredTags, weekdayName } from '../lib.js'
+import { supabase, callFunction, fmtDate, fmtDateTime, dueDate, dayNumber, cap, desiredTags, weekdayName, today } from '../lib.js'
 import { Card, ColorBadge, StatusBadge, WarningBadge, ErrorText, Empty, Stat, PageHeader } from '../ui.jsx'
 import { describe } from '../agent/AgentHome.jsx'
 import { ReportView } from '../ReportView.jsx'
@@ -13,15 +13,17 @@ export default function AdminAgent() {
   const [cred, setCred] = useState(null)
 
   const load = useCallback(async () => {
-    const [a, reqs, reports, events, queue] = await Promise.all([
+    const [a, reqs, reports, events, queue, tl] = await Promise.all([
       supabase.from('agent_overview').select('*').eq('id', id).single(),
       supabase.from('agent_requirements').select('*, requirements(*)').eq('agent_id', id),
       supabase.from('daily_reports').select('*').eq('agent_id', id).order('report_date', { ascending: false }).limit(60),
       supabase.from('standing_events').select('*').eq('agent_id', id).order('created_at', { ascending: false }),
       supabase.from('ghl_sync_queue').select('*').eq('agent_id', id).order('id', { ascending: false }).limit(10),
+      supabase.rpc('agent_task_list', { p_agent_id: id }),
     ])
     if (a.error) return setErr(a.error)
-    setD({ agent: a.data, reqs: (reqs.data ?? []).sort((x, y) => x.requirements.due_day - y.requirements.due_day || x.requirements.sort - y.requirements.sort), reports: reports.data ?? [], events: events.data ?? [], queue: queue.data ?? [] })
+    const unlocked = Object.fromEntries((tl.data ?? []).filter((t) => t.kind === 'requirement').map((t) => [t.ref_id, t]))
+    setD({ unlocked, agent: a.data, reqs: (reqs.data ?? []).filter((r) => r.requirements.is_active).sort((x, y) => x.requirements.sort - y.requirements.sort || (x.requirements.due_day ?? 999) - (y.requirements.due_day ?? 999)), reports: reports.data ?? [], events: events.data ?? [], queue: queue.data ?? [] })
   }, [id])
   useEffect(() => { load() }, [load])
 
@@ -115,18 +117,23 @@ export default function AdminAgent() {
         </Card>
       </div>
 
-      <Card title="Requirements">
+      <Card title="Tasks and deadlines">
         <table>
-          <thead><tr><th>Requirement</th><th>Due</th><th>Status</th><th>Actions</th></tr></thead>
+          <thead><tr><th>Task</th><th>Due</th><th>Status</th><th>Actions</th></tr></thead>
           <tbody>
             {d.reqs.map((r) => {
-              const late = ['pending', 'submitted'].includes(r.status) && r.requirements.due_day < day && agent.status === 'active'
+              const u = d.unlocked[r.id]
+              const locked = agent.status === 'active' && !u
+              const due = u?.due_date
+              const late = r.status === 'pending' && due && due < today() && agent.status === 'active'
+              const prereq = d.reqs.find((x) => x.requirement_id === r.requirements.prerequisite_id)
               return (
                 <tr key={r.id}>
                   <td><strong>{r.requirements.title}</strong> <span className="muted small">{cap(r.requirements.category)}</span>
                     {r.agent_note && <div className="small note">Agent: {r.agent_note}</div>}
                     {r.admin_note && <div className="small muted">Admin note: {r.admin_note}</div>}</td>
-                  <td className={late ? 'late' : ''}>Day {r.requirements.due_day}<div className="small muted">{fmtDate(dueDate(agent, r.requirements.due_day))}</div></td>
+                  <td className={late ? 'late' : ''}>{locked ? <span className="muted small">Locked until {prereq?.requirements.title ?? 'prerequisite'} is done</span>
+                    : due ? fmtDate(due) : <span className="muted">No deadline</span>}</td>
                   <td><span className={`pill r-${r.status}`}>{r.status === 'submitted' ? 'Awaiting review' : cap(r.status)}</span>{r.verified_at && <div className="small muted">{fmtDate(r.verified_at)}</div>}</td>
                   <td className="row">
                     {r.status !== 'verified' && <button className="primary sm" onClick={() => setReq(r, 'verified')}>Verify</button>}
