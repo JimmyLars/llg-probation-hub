@@ -6,7 +6,7 @@ const NOT_ENROLLED = /signups? not allowed|user not found/i
 
 // Agents sign in with an emailed link (or the code in the same email); no passwords. Administrators keep password sign-in.
 export default function Login() {
-  const [mode, setMode] = useState('link')   // link | sent | admin | reset
+  const [mode, setMode] = useState(() => /[?&]setup/.test(window.location.search) ? 'setup' : 'link')   // link | sent | admin | reset | setup
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [code, setCode] = useState('')
@@ -29,6 +29,14 @@ export default function Login() {
       } else if (mode === 'admin') {
         const { error } = await supabase.auth.signInWithPassword({ email, password })
         if (error) throw error
+      } else if (mode === 'setup') {
+        const token = code.replace(/\s/g, '')
+        let { error } = await supabase.auth.verifyOtp({ email: email.trim(), token, type: 'invite' })
+        if (error) ({ error } = await supabase.auth.verifyOtp({ email: email.trim(), token, type: 'email' }))
+        if (error) throw new Error('That code didn\u2019t work or has expired. Use \u201cForgot password?\u201d on Administrator sign-in to get a new code.')
+        const { error: e2 } = await supabase.auth.updateUser({ password })
+        if (e2) throw e2
+        window.history.replaceState(null, '', '/')
       } else {
         if (!resetSent) {
           const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin + '/account' })
@@ -96,6 +104,20 @@ export default function Login() {
           <div className="row spread small">
             <button type="button" className="link" onClick={() => go('link')}>Agent sign-in</button>
             {mode === 'admin' ? <button type="button" className="link" onClick={() => go('reset')}>Forgot password?</button> : <button type="button" className="link" onClick={() => go('admin')}>Back</button>}
+          </div>
+          {mode === 'admin' && <p className="small"><button type="button" className="link" onClick={() => go('setup')}>New administrator? Set up your account</button></p>}
+        </>}
+        {mode === 'setup' && <>
+          <h2>Set up your administrator account</h2>
+          <p className="muted small">Enter your email, the 6-digit code from your setup email, and choose a password.</p>
+          <label>Email<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" /></label>
+          <label>Setup code<input inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} required /></label>
+          <label>Choose a password<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8} autoComplete="new-password" /></label>
+          <ErrorText error={err} />
+          <button className="primary" disabled={busy}>Set password and sign in</button>
+          <div className="row spread small">
+            <button type="button" className="link" onClick={() => go('admin')}>Administrator sign-in</button>
+            <button type="button" className="link" onClick={() => go('reset')}>Need a new code?</button>
           </div>
         </>}
         {mode === 'link' && <p className="small login-admin"><button type="button" className="link" onClick={() => go('admin')}>Administrator sign-in</button></p>}

@@ -17,21 +17,23 @@ export default function AdminUsers() {
 
   async function act(body) {
     setErr(null)
-    try { const r = await callFunction('admin-users', body); if (r.password) setCred({ email: r.email ?? body.email ?? rows.find((x) => x.id === body.user_id)?.email, password: r.password }); load() } catch (e) { setErr(e) }
+    try { const r = await callFunction('admin-users', body); if (r.invited) setCred({ email: r.email, invited: true }); else if (r.password) setCred({ email: r.email ?? body.email ?? rows.find((x) => x.id === body.user_id)?.email, password: r.password }); load() } catch (e) { setErr(e) }
   }
 
   return (
     <>
       <h1>Users</h1>
       <ErrorText error={err} />
-      {cred && <div className="notice">Share with the user (shown once): <strong>{cred.email}</strong> · temporary password <code>{cred.password}</code></div>}
+      {cred && (cred.invited
+        ? <div className="notice">Setup email sent to <strong>{cred.email}</strong>. They choose their own password with the code in that email.</div>
+        : <div className="notice">Share with the user (shown once): <strong>{cred.email}</strong> · temporary password <code>{cred.password}</code></div>)}
       <Card title="Add an administrator">
         <form className="row" onSubmit={(e) => { e.preventDefault(); act({ action: 'create_admin', ...f }); setF({ email: '', full_name: '' }) }}>
           <input placeholder="Full name" value={f.full_name} onChange={(e) => setF({ ...f, full_name: e.target.value })} />
           <input type="email" placeholder="Email" required value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
-          <button className="primary">Create admin login</button>
+          <button className="primary">Send setup email</button>
         </form>
-        <p className="small muted">Agents get their logins from their agent page, after enrollment.</p>
+        <p className="small muted">The new administrator gets a branded email with a one-time code to set their own password (Administrator sign-in, then “Set up your account”). Agents get their logins when they are enrolled.</p>
       </Card>
       <Card title="All accounts">
         <table>

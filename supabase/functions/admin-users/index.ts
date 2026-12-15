@@ -1,5 +1,5 @@
 // Admin-only account management, so agents never depend on email delivery.
-// Actions: create_login {agent_id} | sign_in_link {agent_id} | create_admin {email, full_name} | reset_password {user_id} (admins only) | set_role {user_id, role}
+// Actions: create_login {agent_id} | sign_in_link {agent_id} | create_admin {email, full_name} (emails a setup code) | reset_password {user_id} (admins only) | set_role {user_id, role}
 // Agents never get passwords: they sign in with an emailed link, or a link an admin copies for them.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -20,10 +20,10 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   const url = Deno.env.get("SUPABASE_URL")!;
   const user = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } } });
-  const { data: isAdmin } = await user.rpc("is_admin");
-  if (isAdmin !== true) return json({ error: "admins only" }, 403);
   const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
   const body = await req.json().catch(() => ({}));
+  const { data: isAdmin } = await user.rpc("is_admin");
+  if (isAdmin !== true) return json({ error: "admins only" }, 403);
 
   if (body.action === "create_login" || body.action === "sign_in_link") {
     const { data: agent } = await admin.from("agents").select("id, email, full_name, user_id").eq("id", body.agent_id).single();
@@ -40,13 +40,16 @@ Deno.serve(async (req) => {
     return json({ email: agent.email, link: link.properties.action_link });
   }
   if (body.action === "create_admin") {
+    // Sends the branded "Set up your administrator account" email (Supabase Invite template, 6-digit code).
     const email = String(body.email ?? "").trim().toLowerCase();
     if (!email.includes("@")) return json({ error: "valid email required" }, 400);
-    const password = tempPassword();
-    const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true, app_metadata: { invited: "admin" }, user_metadata: { full_name: body.full_name ?? null } });
+    const { data: s } = await admin.from("settings").select("value").eq("key", "admin_emails").maybeSingle();
+    const list: string[] = Array.isArray(s?.value) ? s.value : [];
+    if (!list.includes(email)) await admin.from("settings").update({ value: [...list, email] }).eq("key", "admin_emails");
+    const { data, error } = await admin.auth.admin.inviteUserByEmail(email, { data: { full_name: body.full_name ?? null }, redirectTo: SITE + "/?setup=1" });
     if (error) return json({ error: error.message }, 400);
     await admin.from("profiles").update({ role: "admin", full_name: body.full_name ?? null }).eq("id", data.user.id);
-    return json({ email, password });
+    return json({ ok: true, email, invited: true });
   }
   if (body.action === "reset_password") {
     const { data: target } = await admin.from("profiles").select("role").eq("id", body.user_id).maybeSingle();
