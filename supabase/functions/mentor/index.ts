@@ -17,18 +17,8 @@ Deno.serve(async (req) => {
   const url = Deno.env.get("SUPABASE_URL")!;
   const user = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } } });
   const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-  let userId: string | null = null;
-  // Verification harness: a one-time admin test token (settings.mentor_test_token) acts as the first admin. Removed after testing.
-  const testToken = req.headers.get("x-mentor-test");
-  if (testToken) {
-    const { data: t } = await admin.from("settings").select("value").eq("key", "mentor_test_token").maybeSingle();
-    if (t?.value?.token && t.value.token === testToken) userId = t.value.user_id;
-  } else {
-    const { data: auth } = await user.auth.getUser();
-    userId = auth?.user?.id ?? null;
-  }
-  if (!userId) return json({ error: "Please sign in." }, 401);
-  const auth = { user: { id: userId } };
+  const { data: auth } = await user.auth.getUser();
+  if (!auth?.user) return json({ error: "Please sign in." }, 401);
 
   const [{ data: profile }, { data: agent }, { data: setting }] = await Promise.all([
     admin.from("profiles").select("role").eq("id", auth.user.id).maybeSingle(),
@@ -85,6 +75,6 @@ Deno.serve(async (req) => {
   }
   const cost = (inTok * (cfg.price_in_per_m ?? 0.75) + outTok * (cfg.price_out_per_m ?? 4.5)) / 1e6;
   await admin.from("mentor_usage").insert({ user_id: auth.user.id, agent_id: agent?.id ?? null, model, input_tokens: inTok, output_tokens: outTok, cost_usd: cost, status: ok ? "ok" : "error" });
-  if (!ok) return json({ error: "The AI Mentor couldn't answer just now. Please try again in a minute, or use human support.", ...(testToken ? { detail: errMsg } : {}) }, 502);
-  return json({ reply, used: (count ?? 0) + 1, limit, ...(testToken ? { sources: (hits ?? []).map((h: { source: string }) => h.source), tokens: [inTok, outTok], cost } : {}) });
+  if (!ok) return json({ error: "The AI Mentor couldn't answer just now. Please try again in a minute, or use human support." }, 502);
+  return json({ reply, used: (count ?? 0) + 1, limit });
 });
