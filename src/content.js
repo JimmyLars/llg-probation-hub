@@ -8,9 +8,8 @@ export const STAFF = [
   { name: 'Jim Larsen', title: 'CEO', email: 'jim@larsenlifegroup.com', photo: '/headshots/jim.jpg' },
 ]
 
-// HELP page. askJimUrl: the AskJimLarsen AI Mentor link (ChatGPT). null shows "link coming soon".
+// HELP page. The AskJimLarsen AI Mentor is built into the page (edge function "mentor").
 export const HELP = {
-  askJimUrl: null,
   humanSupportUrl: 'https://www.larsenlifegroup.com/help',
 }
 

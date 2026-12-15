@@ -293,7 +293,7 @@ export default function AdminAgent() {
 function EditAgent({ agent, onSaved }) {
   const [f, setF] = useState(null)
   const [err, setErr] = useState(null)
-  if (!f) return <p><button className="link" onClick={() => setF({ full_name: agent.full_name, email: agent.email, phone: agent.phone ?? '', start_date: agent.start_date, program_days: agent.program_days, upline: agent.upline ?? '', ghl_contact_id: agent.ghl_contact_id ?? '', notes: agent.notes ?? '' })}>Edit agent details</button></p>
+  if (!f) return <p><button className="link" onClick={() => setF({ full_name: agent.full_name, email: agent.email, phone: agent.phone ?? '', start_date: agent.start_date, program_days: agent.program_days, upline: agent.upline ?? '', ghl_contact_id: agent.ghl_contact_id ?? '', mentor_daily_limit: agent.mentor_daily_limit ?? '', notes: agent.notes ?? '' })}>Edit agent details</button></p>
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
   async function save(e) {
     e.preventDefault()
@@ -311,6 +311,7 @@ function EditAgent({ agent, onSaved }) {
         <label>Program length (days)<input type="number" min="1" value={f.program_days} onChange={set('program_days')} /></label>
         <label>Upline<input value={f.upline} onChange={set('upline')} /></label>
         <label>GHL contact ID<input value={f.ghl_contact_id} onChange={set('ghl_contact_id')} /></label>
+        <label>AI Mentor messages per day<input type="number" min="0" placeholder="Program default" value={f.mentor_daily_limit} onChange={set('mentor_daily_limit')} /></label>
         <label className="full">Notes<textarea value={f.notes} onChange={set('notes')} /></label>
         <ErrorText error={err} />
         <div className="row full"><button className="primary">Save</button><button type="button" onClick={() => setF(null)}>Cancel</button></div>

@@ -132,6 +132,58 @@ export default function AdminProgram() {
           </tbody>
         </table>
       </Card>
+      <MentorSettings />
     </>
+  )
+}
+
+// AskJimLarsen AI Mentor: on/off, default daily limit, model pricing, and usage and spend.
+function MentorSettings() {
+  const [cfg, setCfg] = useState(null)
+  const [rows, setRows] = useState([])
+  const [msg, setMsg] = useState(null)
+  const [err, setErr] = useState(null)
+  useEffect(() => {
+    supabase.from('settings').select('value').eq('key', 'mentor').maybeSingle().then(({ data }) => setCfg(data?.value ?? {}))
+    const since = new Date(Date.now() - 30 * 864e5).toLocaleDateString('en-CA')
+    supabase.from('mentor_usage_summary').select('*').gte('usage_date', since).then(({ data }) => setRows(data ?? []))
+  }, [])
+  if (!cfg) return null
+  const set = (k, v) => setCfg({ ...cfg, [k]: v })
+  async function save(e) {
+    e.preventDefault(); setErr(null); setMsg(null)
+    const value = { ...cfg, daily_limit: +cfg.daily_limit, price_in_per_m: +cfg.price_in_per_m, price_out_per_m: +cfg.price_out_per_m }
+    const { error } = await supabase.from('settings').update({ value, updated_at: new Date().toISOString() }).eq('key', 'mentor')
+    if (error) setErr(error); else setMsg('Saved.')
+  }
+  const month = new Date().toLocaleDateString('en-CA').slice(0, 7)
+  const sum = (list, k) => list.reduce((t, r) => t + Number(r[k] ?? 0), 0)
+  const byAgent = Object.values(rows.reduce((m, r) => { const k = r.user_id; m[k] = m[k] ?? { name: r.full_name ?? 'Admin / test', messages: 0, cost: 0 }; m[k].messages += Number(r.messages); m[k].cost += Number(r.cost_usd); return m }, {}))
+    .sort((a, b) => b.cost - a.cost)
+  const thisMonth = rows.filter((r) => String(r.usage_date).startsWith(month))
+  return (
+    <Card title="AskJimLarsen AI Mentor">
+      <form onSubmit={save} className="stack form-grid">
+        <label className="check full"><input type="checkbox" checked={!!cfg.enabled} onChange={(e) => set('enabled', e.target.checked)} /> AI Mentor turned on for agents</label>
+        <label>Messages per agent per day (default)<input type="number" min="0" value={cfg.daily_limit ?? 20} onChange={(e) => set('daily_limit', e.target.value)} /></label>
+        <label>Model<input value={cfg.model ?? ''} onChange={(e) => set('model', e.target.value)} /></label>
+        <label>Input price (USD per 1M tokens)<input type="number" step="0.01" value={cfg.price_in_per_m ?? ''} onChange={(e) => set('price_in_per_m', e.target.value)} /></label>
+        <label>Output price (USD per 1M tokens)<input type="number" step="0.01" value={cfg.price_out_per_m ?? ''} onChange={(e) => set('price_out_per_m', e.target.value)} /></label>
+        <ErrorText error={err} />
+        <div className="row full"><button className="primary">Save</button>{msg && <span className="muted small">{msg}</span>}</div>
+      </form>
+      <p className="muted small">Set a different limit for one agent under Edit agent details on their record. Spend is estimated from token counts and the prices above; the OpenAI dashboard is the source of truth for billing.</p>
+      <div className="stats">
+        <div className="stat"><div className="v">{sum(thisMonth, 'messages')}</div><div className="l">Messages this month</div></div>
+        <div className="stat"><div className="v">${sum(thisMonth, 'cost_usd').toFixed(2)}</div><div className="l">Estimated spend this month</div></div>
+        <div className="stat"><div className="v">${sum(rows, 'cost_usd').toFixed(2)}</div><div className="l">Last 30 days</div></div>
+      </div>
+      {byAgent.length > 0 && (
+        <table>
+          <thead><tr><th>User (last 30 days)</th><th>Messages</th><th>Estimated spend</th></tr></thead>
+          <tbody>{byAgent.map((a) => <tr key={a.name + a.cost}><td>{a.name}</td><td>{a.messages}</td><td>${a.cost.toFixed(3)}</td></tr>)}</tbody>
+        </table>
+      )}
+    </Card>
   )
 }
