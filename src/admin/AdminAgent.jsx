@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { supabase, callFunction, fmtDate, fmtDateTime, dueDate, dayNumber, cap, desiredTags, weekdayName, today } from '../lib.js'
-import { Card, ColorBadge, StatusBadge, WarningBadge, ErrorText, Empty, Stat, PageHeader } from '../ui.jsx'
+import { Card, ColorBadge, StatusBadge, WarningBadge, ErrorText, Empty, PageHeader } from '../ui.jsx'
 import { describe } from '../agent/AgentHome.jsx'
 import { ReportView } from '../ReportView.jsx'
 import { REG_QUESTIONS } from '../agent/Registration.jsx'
-import { CommitmentView } from '../agent/Commitment.jsx'
+import { CommitmentView, Reasons } from '../agent/Commitment.jsx'
 import { SEASONS, SEASON_LABEL } from '../lib.js'
 
 export default function AdminAgent() {
@@ -16,7 +16,7 @@ export default function AdminAgent() {
   const [cred, setCred] = useState(null)
 
   const load = useCallback(async () => {
-    const [a, reqs, reports, events, queue, tl, reg, commits, calls] = await Promise.all([
+    const [a, reqs, reports, events, queue, tl, reg, commits, calls, ag, evals, ivs] = await Promise.all([
       supabase.from('agent_overview').select('*').eq('id', id).single(),
       supabase.from('agent_requirements').select('*, requirements(*)').eq('agent_id', id),
       supabase.from('daily_reports').select('*').eq('agent_id', id).order('report_date', { ascending: false }).limit(60),
@@ -26,10 +26,13 @@ export default function AdminAgent() {
       supabase.from('agent_registrations').select('*').eq('agent_id', id).maybeSingle(),
       supabase.from('weekly_commitments').select('*').eq('agent_id', id).order('week_start', { ascending: false }).limit(12),
       supabase.from('recurring_tasks').select('id, title, weekdays, time_label').eq('is_call', true),
+      supabase.from('agents').select('employment, dialing_ready').eq('id', id).single(),
+      supabase.from('weekly_evaluations').select('*').eq('agent_id', id).order('week_start', { ascending: false }),
+      supabase.from('formal_interventions').select('*').eq('agent_id', id).order('week_start', { ascending: false }),
     ])
     if (a.error) return setErr(a.error)
     const unlocked = Object.fromEntries((tl.data ?? []).filter((t) => t.kind === 'requirement').map((t) => [t.ref_id, t]))
-    setD({ unlocked, reg: reg.data, commits: commits.data ?? [], calls: calls.data ?? [], agent: a.data, reqs: (reqs.data ?? []).filter((r) => r.requirements.is_active).sort((x, y) => x.requirements.sort - y.requirements.sort || (x.requirements.due_day ?? 999) - (y.requirements.due_day ?? 999)), reports: reports.data ?? [], events: events.data ?? [], queue: queue.data ?? [] })
+    setD({ evals: evals.data ?? [], ivs: ivs.data ?? [], unlocked, reg: reg.data, commits: commits.data ?? [], calls: calls.data ?? [], agent: { ...a.data, ...ag.data }, reqs: (reqs.data ?? []).filter((r) => r.requirements.is_active).sort((x, y) => x.requirements.sort - y.requirements.sort || (x.requirements.due_day ?? 999) - (y.requirements.due_day ?? 999)), reports: reports.data ?? [], events: events.data ?? [], queue: queue.data ?? [] })
   }, [id])
   useEffect(() => { load() }, [load])
 
@@ -59,9 +62,26 @@ export default function AdminAgent() {
     const { error } = await supabase.from('agents').update({ season_needs_review: false }).eq('id', id)
     if (error) setErr(error); else load()
   }
-  async function resetDemo(licensed) {
-    if (!window.confirm(`Reset this demo agent to Day 1 as ${licensed ? 'LICENSED (Onboarding)' : 'UNLICENSED (Prelicensing)'}? All of its answers, reports and check-offs are erased.`)) return
-    const { error } = await supabase.rpc('admin_reset_demo', { p_agent_id: id, p_licensed: licensed })
+  async function resetDemo(scenario, label) {
+    if (!window.confirm(`Reset this test agent to "${label}"? All of its answers, reports, commitments and evaluations are erased and replaced with sample data.`)) return
+    const { error } = await supabase.rpc('admin_reset_demo', { p_agent_id: id, p_scenario: scenario })
+    if (error) setErr(error); else load()
+  }
+  async function setAgentField(patch) {
+    const { error } = await supabase.from('agents').update(patch).eq('id', id)
+    if (error) setErr(error); else load()
+  }
+  async function correct(ev, color) {
+    const note = window.prompt(`Document the reason for changing the week of ${fmtDate(ev.week_start)} to ${cap(color)} (required):`)
+    if (!note?.trim()) return
+    const { error } = await supabase.rpc('admin_correct_evaluation', { p_id: ev.id, p_color: color, p_note: note.trim() })
+    if (error) setErr(error); else load()
+  }
+  async function resolveIntervention(iv) {
+    const note = window.prompt('Record the outcome of the mentorship conversation (required):')
+    if (!note?.trim()) return
+    const { error } = await supabase.from('formal_interventions').update({ status: 'resolved', resolved_at: new Date().toISOString(),
+      resolved_by: (await supabase.auth.getUser()).data.user.id, note: `${iv.note ? iv.note + '\n' : ''}Outcome: ${note.trim()}` }).eq('id', iv.id)
     if (error) setErr(error); else load()
   }
   async function login(action) {
@@ -84,14 +104,50 @@ export default function AdminAgent() {
       {params.get('new') && !agent.user_id && <p className="notice">Enrolled. Next: create the agent's login below and share the temporary password with them.</p>}
       <ErrorText error={err} />
 
-      <div className="stats">
-        <Stat label="Program day" value={agent.status === 'active' ? `${day} / ${agent.program_days}` : cap(agent.status)} />
-        <Stat label="Verified" value={`${agent.req_verified}/${agent.req_total}`} />
-        <Stat label="Awaiting review" value={agent.req_submitted} tone={agent.req_submitted ? 'yellow' : null} />
-        <Stat label="Overdue tasks" value={agent.tasks_overdue ?? 0} tone={agent.tasks_overdue ? 'red' : null} />
-        <Stat label="Days overdue" value={agent.days_overdue ?? 0} tone={agent.days_overdue ? 'red' : null} />
-        <Stat label="Suggested" value={cap(agent.suggested_color) || '—'} tone={agent.suggested_color} />
+      {(d.ivs.some((v) => v.status === 'open')) && <div className="notice">
+        <strong>Formal intervention required.</strong> {d.ivs.filter((v) => v.status === 'open').flatMap((v) => v.triggers).join('; ')}. Hold a mentorship conversation and record the outcome below. Live warnings are off until executive acceptance.
+      </div>}
+
+      <div className="grid2">
+        <Card title="Weekly standing">
+          {!d.evals.length ? <Empty>Not evaluated yet. The first evaluation runs on the first Saturday after the agent's first full reporting week.</Empty> : (() => {
+            const ev = d.evals[0]
+            return (
+              <div className="stack">
+                <div><ColorBadge color={ev.color} /> <span className="muted small">Week of {fmtDate(ev.week_start)} · {SEASON_LABEL[ev.season]} · {ev.employment === 'full_time' ? 'Full-time' : 'Part-time'} · evaluated {fmtDateTime(ev.evaluated_at)}</span></div>
+                <Reasons evaluation={ev} />
+                {ev.corrected_at && <p className="small note">Corrected from {cap(ev.original_color)} on {fmtDateTime(ev.corrected_at)}: {ev.correction_note}</p>}
+                <div><div className="muted small">Documented correction or exception</div><div className="row">
+                  {['green', 'yellow', 'red'].map((c) => <button key={c} className={`seg c-${c}${ev.color === c ? ' on' : ''}`} disabled={ev.color === c} onClick={() => correct(ev, c)}>{cap(c)}</button>)}
+                </div></div>
+              </div>
+            )
+          })()}
+        </Card>
+        <Card title="Interventions and mentorship">
+          {!d.ivs.length ? <Empty>No intervention triggers so far.</Empty> : <ul className="list">{d.ivs.map((v) => (
+            <li key={v.id}><span><strong>Week of {fmtDate(v.week_start)}:</strong> {v.triggers.join('; ')}
+              {v.note && <div className="small muted" style={{ whiteSpace: 'pre-line' }}>{v.note}</div>}</span>
+              {v.status === 'open' ? <button className="sm primary" onClick={() => resolveIntervention(v)}>Record outcome</button> : <span className="muted small">Resolved {fmtDate(v.resolved_at)}</span>}</li>))}</ul>}
+          <p className="muted small">Triggers: 2 consecutive Red weeks, 3 Red weeks in the program, 2 consecutive or 4 total missed Weekly Commitment Forms. Termination decisions stay with leadership.</p>
+        </Card>
       </div>
+
+      <Card title="Scoring history">
+        {!d.evals.length ? <Empty>None yet.</Empty> : (
+          <table>
+            <thead><tr><th>Week of</th><th>Season</th><th>Standing</th><th>Standards</th><th>Commitment</th></tr></thead>
+            <tbody>{d.evals.map((e) => (
+              <tr key={e.id}>
+                <td>{fmtDate(e.week_start)}</td>
+                <td className="small">{SEASON_LABEL[e.season]}<div className="muted">{e.employment === 'full_time' ? 'Full-time' : 'Part-time'}</div></td>
+                <td><ColorBadge color={e.color} small />{e.corrected_at && <div className="small muted">corrected from {cap(e.original_color)}</div>}</td>
+                <td><Reasons evaluation={e} /></td>
+                <td className="small">{e.commit_missed ? <span className="late">Missed ({e.commit_streak} in a row)</span> : 'On time'}</td>
+              </tr>))}</tbody>
+          </table>
+        )}
+      </Card>
 
       <div className="grid2">
         <Card title="Season">
@@ -100,7 +156,13 @@ export default function AdminAgent() {
             {agent.season_needs_review && <div className="notice"><div>{d.reg?.licensed ? 'Agent says they are already licensed.' : 'Agent\'s licensing answer differs from their season.'} Confirm the season or correct it.</div><div className="row"><button className="primary sm" onClick={confirmSeason}>Confirm {SEASON_LABEL[agent.season]}</button></div></div>}
             <div><div className="muted small">Move to season</div><div className="row">{SEASONS.map((s) => <button key={s} className={'sm' + (agent.season === s ? ' primary' : '')} disabled={agent.season === s} onClick={() => setSeason(s)}>{SEASON_LABEL[s]}</button>)}</div></div>
             <p className="muted small">Seasons advance automatically when the agent checks off Obtain State License and their third insurance contract. Changes are logged in the history below.</p>
-            {agent.email.endsWith('@example.com') && <div><div className="muted small">Demo agent</div><div className="row"><button className="sm" onClick={() => resetDemo(false)}>Reset as unlicensed</button><button className="sm" onClick={() => resetDemo(true)}>Reset as licensed</button></div></div>}
+            <div><div className="muted small">Dialing standard</div><div className="row">
+              {[['part_time', 'Part-time (100/day, 500/week)'], ['full_time', 'Full-time (200/day, 1,000/week)']].map(([k, l]) => <button key={k} className={'sm' + (agent.employment === k ? ' primary' : '')} disabled={agent.employment === k} onClick={() => setAgentField({ employment: k })}>{l}</button>)}
+            </div></div>
+            <label className="check"><input type="checkbox" checked={!!agent.dialing_ready} onChange={(e) => setAgentField({ dialing_ready: e.target.checked })} /> Has leads and is authorized to dial (dialing standards apply in Training)</label>
+            {agent.email.endsWith('@example.com') && <div><div className="muted small">Test agent: reset to a sample scenario</div><div className="row">
+              {[['unlicensed', 'Day 1, unlicensed'], ['licensed', 'Day 1, licensed'], ['prelicensing_green', 'Prelicensing, meeting standards'], ['training_pt_green', 'Training part-time Green'], ['training_ft_yellow', 'Training full-time Yellow'], ['training_red', 'Training Red']].map(([k, l]) => <button key={k} className="sm" onClick={() => resetDemo(k, l)}>{l}</button>)}
+            </div></div>}
           </div>
         </Card>
         <Card title="Licensing and contracting">
@@ -123,7 +185,7 @@ export default function AdminAgent() {
             </dl>
           )}
         </Card>
-        <Card title="Weekly commitments">
+        <Card title="Weekly commitments and reflections">
           {!d.commits.length ? <Empty>None yet.</Empty> : d.commits.map((c, i) => (
             <details key={c.id} className="report-item" open={i === 0}>
               <summary><strong>Week of {fmtDate(c.week_start)}</strong> <span className="muted small">· {(c.call_ids ?? []).length} calls</span></summary>
@@ -138,7 +200,7 @@ export default function AdminAgent() {
           {agent.status === 'active' ? (
             <div className="stack">
               <div>
-                <div className="muted small">Color (exactly one at a time)</div>
+                <div className="muted small">Override current standing (reason required; the next Saturday evaluation replaces it)</div>
                 <div className="row">
                   {['green', 'yellow', 'red'].map((c) => (
                     <button key={c} className={`seg c-${c}${agent.color === c ? ' on' : ''}`} disabled={agent.color === c} onClick={() => standing({ p_color: c }, `Reason for moving to ${cap(c)}?`)}>{cap(c)}</button>

@@ -6,6 +6,7 @@ export function ReportView({ report }) {
   const t = a.training ?? {}, d = a.dialing ?? {}, ap = a.appointments ?? {}, s = a.skills ?? {}, r = a.reading ?? {}
   return (
     <dl className="report-view">
+      <dt>Worked</dt><dd>{yn(a.work?.worked)}{a.course?.chapters ? ` · ${a.course.chapters} course chapters` : ''}</dd>
       <dt>Training</dt>
       <dd>
         {t.calls?.length ? t.calls.map((c, i) => (
@@ -18,7 +19,7 @@ export function ReportView({ report }) {
       </dd>
       <dt>Environment</dt><dd>2+ hours in the MACC Room or a breakout room: {yn(a.environment?.macc_2hrs)}</dd>
       <dt>Dialing</dt>
-      <dd>{d.dialed ? <>{report.dials} dials · {report.contacts} contacts · {report.appointments_set} appointments set{d.learned && <div>Learned: {d.learned}</div>}</> : yn(d.dialed) === 'No' ? 'No dials' : 'Not answered'}</dd>
+      <dd>{d.dialed ? <>{report.dials} dials · {report.contacts} contacts · {report.appointments_set} appointments set{d.in_macc != null && <div>Dialed from the MACC Room: {yn(d.in_macc)}</div>}{d.learned && <div>Learned: {d.learned}</div>}</> : yn(d.dialed) === 'No' ? 'No dials' : 'Not answered'}</dd>
       <dt>Appointments</dt>
       <dd>{ap.ran ? <>{ap.count ? `${ap.count} run` : 'Ran appointments'}{ap.how && <div>How they went: {ap.how}</div>}</> : yn(ap.ran) === 'No' ? 'None run' : 'Not answered'}</dd>
       <dt>Skillset development</dt>

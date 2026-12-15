@@ -62,3 +62,13 @@ export async function callFunction(name, body) {
   }
   return data
 }
+
+// Weekly accountability cycle. Reporting window for the week starting Monday m: Saturday (m-2) through Friday (m+4).
+export const addDays = (d, n) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + n); return x.toLocaleDateString('en-CA') }
+export const currentMonday = () => mondayOf(addDays(today(), 2))        // Sat/Sun belong to the coming week
+export const lastCompletedMonday = () => mondayOf(addDays(today(), -5))
+export const windowDays = (m) => [-2, -1, 0, 1, 2, 3, 4].map((n) => addDays(m, n))
+export const shortDay = (d) => new Date(d + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
+export const dialStandard = (employment) => employment === 'full_time'
+  ? { daily: 200, weekly: 1000, label: 'Full-time: 200+ dials on each of 5 dialing days (1,000+ per week)' }
+  : { daily: 100, weekly: 500, label: 'Part-time: 100+ dials on each of 5 dialing days (500+ per week)' }

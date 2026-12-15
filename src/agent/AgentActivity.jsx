@@ -6,9 +6,11 @@ import { SKILLSETS } from '../content.js'
 import { ReportView } from '../ReportView.jsx'
 
 const EMPTY = {
+  work: { worked: null },
+  course: { chapters: '' },
   training: { attended: null, calls: [] },
   environment: { macc_2hrs: null },
-  dialing: { dialed: null, dials: '', contacts: '', appointments_set: '', learned: '' },
+  dialing: { dialed: null, dials: '', contacts: '', appointments_set: '', learned: '', in_macc: null },
   appointments: { ran: null, count: '', how: '' },
   skills: { practiced: [], description: '' },
   reading: { reading: null, what: '', learned: '' },
@@ -32,7 +34,7 @@ export default function AgentActivity() {
   const setDate = (d) => { setDateState(d); setParams(d === today() ? {} : { date: d }); setSaved(false) }
 
   const load = useCallback(async () => {
-    const { data: ag, error } = await supabase.from('agent_overview').select('id, start_date').maybeSingle()
+    const { data: ag, error } = await supabase.from('agent_overview').select('id, start_date, season').maybeSingle()
     if (error || !ag) return setErr(error ?? 'No enrollment found.')
     setAgent(ag)
     const [rt, rep, rec] = await Promise.all([
@@ -60,8 +62,9 @@ export default function AgentActivity() {
 
   async function save(e) {
     e.preventDefault(); setErr(null); setSaved(false)
-    const missing = [['training', 'attended', 'Training'], ['environment', 'macc_2hrs', 'Environment'], ['dialing', 'dialed', 'Dialing'], ['appointments', 'ran', 'Appointments'], ['reading', 'reading', 'Reading'], ['mentorship', 'texted', 'Mentorship']]
+    const missing = [['work', 'worked', 'Did you work today'], ['training', 'attended', 'Training'], ['environment', 'macc_2hrs', 'Environment'], ['dialing', 'dialed', 'Dialing'], ['appointments', 'ran', 'Appointments'], ['reading', 'reading', 'Reading'], ['mentorship', 'texted', 'Mentorship']]
       .filter(([s, k]) => a[s][k] === null).map(([, , l]) => l)
+    if (a.dialing.dialed && a.dialing.in_macc === null) missing.push('Did you dial from the MACC Room')
     if (missing.length) return setErr(`Please answer: ${missing.join(', ')}.`)
     const answers = clean(a)
     const num = (v) => (v === '' || v == null ? 0 : Math.max(0, parseInt(v, 10) || 0))
@@ -90,7 +93,7 @@ export default function AgentActivity() {
   return (
     <>
       <PageHeader eyebrow="Activity Tracker" title="Tell Us About Your Day">
-        <p className="muted">One short report each day. Your numbers help your mentor coach you. They do not affect your standing.</p>
+        <p className="muted">One report per day you work, at least five per week. Dials, training calls and MACC Room time count toward your weekly standards. Contacts, appointments and sales are for mentorship only. Weekend reports count toward the week that follows.</p>
       </PageHeader>
       <form onSubmit={save} className="daily">
         <Card>
@@ -100,7 +103,15 @@ export default function AgentActivity() {
           </div>
         </Card>
 
-        <Section n="1" title="Training">
+        <Section n="1" title="Your day">
+          <YesNo label="Did you work today?" value={a.work.worked} onChange={(v) => set('work', { worked: v })} />
+          {agent.season === 'prelicensing' && (
+            <div className="follow"><label className="q-block"><span className="q">How many prelicensing course chapters did you complete today?</span>
+              <input style={{ maxWidth: 160 }} type="number" inputMode="numeric" min="0" value={a.course.chapters} onChange={(e) => set('course', { chapters: e.target.value })} /></label></div>
+          )}
+        </Section>
+
+        <Section n="2" title="Training">
           <YesNo label="Did you attend any training calls today?" value={a.training.attended} onChange={(v) => set('training', { attended: v, calls: v ? a.training.calls : [] })} />
           {a.training.attended && (
             <div className="follow">
@@ -122,11 +133,11 @@ export default function AgentActivity() {
           )}
         </Section>
 
-        <Section n="2" title="Environment">
+        <Section n="3" title="Environment">
           <YesNo label="Did you spend at least 2 hours in the MACC Room or a breakout room?" value={a.environment.macc_2hrs} onChange={(v) => set('environment', { macc_2hrs: v })} />
         </Section>
 
-        <Section n="3" title="Dialing">
+        <Section n="4" title="Dialing">
           <YesNo label="Did you make any dials today?" value={a.dialing.dialed} onChange={(v) => set('dialing', { dialed: v })} />
           {a.dialing.dialed && (
             <div className="follow">
@@ -135,12 +146,13 @@ export default function AgentActivity() {
                 <label>Contacts<input type="number" inputMode="numeric" min="0" value={a.dialing.contacts} onChange={(e) => set('dialing', { contacts: e.target.value })} /></label>
                 <label>Appointments set<input type="number" inputMode="numeric" min="0" value={a.dialing.appointments_set} onChange={(e) => set('dialing', { appointments_set: e.target.value })} /></label>
               </div>
+              <YesNo label="Did you dial from the MACC Room?" value={a.dialing.in_macc} onChange={(v) => set('dialing', { in_macc: v })} />
               <label>What did you learn?<textarea rows="2" value={a.dialing.learned} onChange={(e) => set('dialing', { learned: e.target.value })} /></label>
             </div>
           )}
         </Section>
 
-        <Section n="4" title="Appointments">
+        <Section n="5" title="Appointments">
           <YesNo label="Did you run any appointments today?" value={a.appointments.ran} onChange={(v) => set('appointments', { ran: v })} />
           {a.appointments.ran && (
             <div className="follow">
@@ -150,7 +162,7 @@ export default function AgentActivity() {
           )}
         </Section>
 
-        <Section n="5" title="Skillset development">
+        <Section n="6" title="Skillset development">
           <div className="q">Which skills did you practice today?</div>
           <div className="choices">
             {SKILLSETS.map((s) => <label key={s} className="choice"><input type="checkbox" checked={a.skills.practiced.includes(s)} onChange={(e) => toggleSkill(s, e.target.checked)} />{s}</label>)}
@@ -160,7 +172,7 @@ export default function AgentActivity() {
           )}
         </Section>
 
-        <Section n="6" title="Reading">
+        <Section n="7" title="Reading">
           <YesNo label="Are you reading anything right now?" value={a.reading.reading} onChange={(v) => set('reading', { reading: v })} />
           {a.reading.reading && (
             <div className="follow">
@@ -170,7 +182,7 @@ export default function AgentActivity() {
           )}
         </Section>
 
-        <Section n="7" title="Mentorship">
+        <Section n="8" title="Mentorship">
           <YesNo label="Did you text your mentor today?" value={a.mentorship.texted} onChange={(v) => set('mentorship', { texted: v })} />
         </Section>
 
@@ -222,7 +234,7 @@ function merge(saved) {
 function clean(a) {
   const c = structuredClone(a)
   if (!c.training.attended) c.training.calls = []
-  if (!c.dialing.dialed) Object.assign(c.dialing, { dials: '', contacts: '', appointments_set: '', learned: '' })
+  if (!c.dialing.dialed) Object.assign(c.dialing, { dials: '', contacts: '', appointments_set: '', learned: '', in_macc: null })
   if (!c.appointments.ran) Object.assign(c.appointments, { count: '', how: '' })
   if (!c.skills.practiced.length) c.skills.description = ''
   if (!c.reading.reading) Object.assign(c.reading, { what: '', learned: '' })
