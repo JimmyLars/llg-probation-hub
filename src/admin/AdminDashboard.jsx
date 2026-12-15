@@ -100,7 +100,7 @@ export default function AdminDashboard() {
           </table>
         )}
       </Card>
-      <p className="muted small">Standing is set every Saturday morning from the Monday to Friday reporting week (weekend reports count toward the following week) and holds until the next Saturday unless an admin records a correction. Any Red standard makes the week Red; otherwise any Yellow makes it Yellow. Milestones never change standing on their own. Formal warnings and GHL sync are off until executive acceptance: interventions are flagged here only.</p>
+      <p className="muted small">Standing is set every Saturday morning from the Monday to Friday reporting week (weekend reports count toward the following week) and holds until the next Saturday unless an admin records a correction. Any Red standard makes the week Red; otherwise any Yellow makes it Yellow. Milestones never change standing on their own. When an intervention trigger fires, a formal warning is issued automatically and flagged here. Release decisions remain with leadership. GHL sync is off until the integration is accepted.</p>
     </>
   )
 }

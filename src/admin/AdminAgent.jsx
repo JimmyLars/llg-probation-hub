@@ -107,7 +107,7 @@ export default function AdminAgent() {
       <ErrorText error={err} />
 
       {(d.ivs.some((v) => v.status === 'open')) && <div className="notice">
-        <strong>Formal intervention required.</strong> {d.ivs.filter((v) => v.status === 'open').flatMap((v) => v.triggers).join('; ')}. Hold a mentorship conversation and record the outcome below. Live warnings are off until executive acceptance.
+        <strong>Formal intervention required.</strong> {d.ivs.filter((v) => v.status === 'open').flatMap((v) => v.triggers).join('; ')}. A formal warning has been issued. Hold a mentorship conversation and record the outcome below. Release decisions remain with leadership.
       </div>}
 
       <div className="grid2">
@@ -213,7 +213,7 @@ export default function AdminAgent() {
                 <div className="muted small">Formal warning (independent of color)</div>
                 {agent.warning
                   ? <><p className="warn-text">Issued {fmtDateTime(agent.warning_issued_at)}{agent.warning_reason ? `: ${agent.warning_reason}` : ''}</p><button onClick={() => standing({ p_warning: false }, 'Reason for clearing the warning?')}>Clear warning</button></>
-                  : <p className="small muted">Formal warnings are turned off until the business rules are finalized.</p>}
+                  : <><p className="small muted">No formal warning. The weekly evaluation issues one automatically when an intervention trigger fires.</p><button className="danger-outline" onClick={() => standing({ p_warning: true }, 'Reason for the formal warning?')}>Issue warning</button></>}
               </div>
               <div>
                 <div className="muted small">Close program</div>
