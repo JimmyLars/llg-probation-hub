@@ -85,10 +85,11 @@ export default function AdminAgent() {
     if (error) setErr(error); else load()
   }
   async function login(action) {
-    setErr(null)
+    setErr(null); setCred(null)
     try {
-      const res = await callFunction('admin-users', action === 'create' ? { action: 'create_login', agent_id: id } : { action: 'reset_password', user_id: agent.user_id })
-      setCred({ email: agent.email, password: res.password }); load()
+      const res = await callFunction('admin-users', { action, agent_id: id })
+      if (res.link) setCred(res)
+      load()
     } catch (e) { setErr(e) }
   }
 
@@ -101,7 +102,7 @@ export default function AdminAgent() {
         <p className="muted">{agent.email}{agent.phone ? ' · ' + agent.phone : ''}{agent.upline ? ' · upline ' + agent.upline : ''}</p>
       </PageHeader>
       {agent.status === 'active' && <div className={`standing-strip sb-${agent.color}`}><span>{cap(agent.color)}</span> Day {day} of {agent.program_days}</div>}
-      {params.get('new') && !agent.user_id && <p className="notice">Enrolled. Next: create the agent's login below and share the temporary password with them.</p>}
+      {params.get('new') && <p className="notice">Enrolled. {agent.full_name.split(' ')[0]} can now sign in at llg-probation-hub.vercel.app with {agent.email}: they'll get a sign-in link by email. No password needed.</p>}
       <ErrorText error={err} />
 
       {(d.ivs.some((v) => v.status === 'open')) && <div className="notice">
@@ -229,9 +230,10 @@ export default function AdminAgent() {
         <Card title="Login and GHL">
           <div className="stack">
             {agent.user_id
-              ? <div className="row"><span>Login active</span><button onClick={() => login('reset')}>Reset password</button></div>
-              : <div className="row"><span className="muted">No login yet</span><button className="primary" onClick={() => login('create')}>Create login</button></div>}
-            {cred && <div className="notice"><div>Share these with the agent (shown once):</div><div><strong>{cred.email}</strong></div><div>Temporary password: <code>{cred.password}</code></div><div className="small">They can change it under their name in the sidebar.</div></div>}
+              ? <div className="row"><span>Sign-in active (email link, no password)</span></div>
+              : <div className="row"><span className="muted">Sign-in not set up</span><button className="primary" onClick={() => login('create_login')}>Enable sign-in</button></div>}
+            <div className="row"><button onClick={() => login('sign_in_link')}>Copy a sign-in link</button><span className="muted small">For when the email doesn't arrive. Single use, expires in 1 hour.</span></div>
+            {cred && <div className="notice"><div>Send this link to {cred.email} only. It signs them straight in:</div><input readOnly value={cred.link} onFocus={(e) => e.target.select()} /><div className="row"><button className="sm primary" onClick={() => navigator.clipboard?.writeText(cred.link)}>Copy link</button></div></div>}
             <div><div className="muted small">GHL contact ID</div>{agent.ghl_contact_id ?? <span className="muted">not linked yet</span>}</div>
             <div><div className="muted small">Tags GHL should have</div><div className="tags">{desiredTags(agent).map((t) => <code key={t}>{t}</code>)}</div></div>
             <div className="muted small">Latest queue item: {d.queue[0] ? `${d.queue[0].status} · ${d.queue[0].reason} · ${fmtDateTime(d.queue[0].created_at)}` : 'none'}</div>

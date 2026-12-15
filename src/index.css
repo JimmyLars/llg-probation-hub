@@ -396,3 +396,4 @@ details.completed .task-list { background: var(--card); border-radius: var(--rad
 .mentor-foot { display: flex; justify-content: space-between; gap: 12px; color: #a3a3a3; }
 .mentor-foot .link { color: var(--llg-yellow); }
 .mentor-err { color: #ffb4ab; margin: 0 !important; font-size: .9rem; }
+.login-admin { text-align: center; margin-top: 8px !important; }

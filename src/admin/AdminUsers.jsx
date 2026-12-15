@@ -44,7 +44,7 @@ export default function AdminUsers() {
                   {r.id !== me && (r.role === 'admin'
                     ? <button className="sm" onClick={() => act({ action: 'set_role', user_id: r.id, role: 'none' })}>Remove admin</button>
                     : <button className="sm" onClick={() => window.confirm(`Make ${r.email} an administrator?`) && act({ action: 'set_role', user_id: r.id, role: 'admin' })}>Make admin</button>)}
-                  {r.id !== me && <button className="sm" onClick={() => act({ action: 'reset_password', user_id: r.id })}>Reset password</button>}
+                  {r.id !== me && r.role === 'admin' && <button className="sm" onClick={() => act({ action: 'reset_password', user_id: r.id })}>Reset password</button>}
                 </td>
               </tr>
             ))}

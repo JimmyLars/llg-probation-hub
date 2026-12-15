@@ -2,29 +2,44 @@ import { useState } from 'react'
 import { supabase, BRAND } from './lib.js'
 import { Wordmark, ErrorText } from './ui.jsx'
 
+const NOT_ENROLLED = /signups? not allowed|user not found/i
+
+// Agents sign in with an emailed link (or the code in the same email); no passwords. Administrators keep password sign-in.
 export default function Login() {
-  const [mode, setMode] = useState('signin')
+  const [mode, setMode] = useState('link')   // link | sent | admin | reset
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [name, setName] = useState('')
+  const [code, setCode] = useState('')
+  const [resetSent, setResetSent] = useState(false)
   const [err, setErr] = useState(null)
   const [msg, setMsg] = useState(null)
   const [busy, setBusy] = useState(false)
+  const go = (m) => { setMode(m); setErr(null); setMsg(null); setResetSent(false); setCode('') }
 
   async function submit(e) {
     e.preventDefault(); setErr(null); setMsg(null); setBusy(true)
     try {
-      if (mode === 'signin') {
+      if (mode === 'link') {
+        const { error } = await supabase.auth.signInWithOtp({ email: email.trim(), options: { shouldCreateUser: false, emailRedirectTo: window.location.origin } })
+        if (error) throw NOT_ENROLLED.test(error.message) ? new Error('We couldn\u2019t find an enrollment for that email. Use the email your LLG administrator enrolled, or contact them.') : error
+        setMode('sent')
+      } else if (mode === 'sent') {
+        const { error } = await supabase.auth.verifyOtp({ email: email.trim(), token: code.replace(/\s/g, ''), type: 'email' })
+        if (error) throw new Error('That code didn\u2019t work or has expired. Request a new link.')
+      } else if (mode === 'admin') {
         const { error } = await supabase.auth.signInWithPassword({ email, password })
         if (error) throw error
-      } else if (mode === 'signup') {
-        const { data, error } = await supabase.auth.signUp({ email, password, options: { data: { full_name: name }, emailRedirectTo: window.location.origin } })
-        if (error) throw error
-        if (!data.session) setMsg('Check your email to confirm your account, then sign in.')
       } else {
-        const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin + '/account' })
-        if (error) throw error
-        setMsg('If that email has an account, a reset link is on its way. Agents can also ask an administrator for a new temporary password.')
+        if (!resetSent) {
+          const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin + '/account' })
+          if (error) throw error
+          setResetSent(true); setMsg('If that administrator email has an account, a reset code is on its way.')
+        } else {
+          const { error } = await supabase.auth.verifyOtp({ email: email.trim(), token: code.replace(/\s/g, ''), type: 'recovery' })
+          if (error) throw new Error('That code didn\u2019t work or has expired.')
+          const { error: e2 } = await supabase.auth.updateUser({ password })
+          if (e2) throw e2
+        }
       }
     } catch (e) { setErr(e) } finally { setBusy(false) }
   }
@@ -47,19 +62,43 @@ export default function Login() {
       </section>
       <section className="login-form">
       <form className="card narrow" onSubmit={submit}>
-        <h2>{mode === 'reset' ? 'Reset your password' : 'Sign in'}</h2>
-        <p className="muted">{mode === 'reset' ? 'We will email you a reset link.' : 'Welcome back. Use the email your administrator enrolled.'}</p>
-        {mode === 'signup' && <label>Full name<input value={name} onChange={(e) => setName(e.target.value)} required /></label>}
-        <label>Email<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" /></label>
-        {mode !== 'reset' && <label>Password<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8} autoComplete={mode === 'signin' ? 'current-password' : 'new-password'} /></label>}
-        <ErrorText error={err} />
-        {msg && <p className="ok">{msg}</p>}
-        <button className="primary" disabled={busy}>{mode === 'signin' ? 'Sign in' : mode === 'signup' ? 'Create account' : 'Send reset link'}</button>
-        <div className="row spread small">
-          {mode !== 'signin' && <button type="button" className="link" onClick={() => setMode('signin')}>Back to sign in</button>}
-          {mode === 'signin' && <button type="button" className="link" onClick={() => setMode('reset')}>Forgot password?</button>}
-        </div>
-        <p className="muted small">Access is by invitation. Your administrator gives you a temporary password after enrolling you.</p>
+        {mode === 'link' && <>
+          <h2>Sign in</h2>
+          <p className="muted">Enter the email your LLG administrator enrolled. We'll email you a one-time sign-in code. No password needed.</p>
+          <label>Email<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" autoFocus /></label>
+          <ErrorText error={err} />
+          <button className="primary" disabled={busy}>{busy ? 'Sending…' : 'Email me a sign-in code'}</button>
+          <p className="muted small">You'll stay signed in on this device.</p>
+        </>}
+        {mode === 'sent' && <>
+          <h2>Check your email</h2>
+          <p className="muted">We emailed a sign-in code to <strong>{email}</strong>. Enter it below. It works once and expires in one hour.</p>
+          <label>Sign-in code<input inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} placeholder="6-digit code" autoFocus /></label>
+          <ErrorText error={err} />
+          <button className="primary" disabled={busy || code.replace(/\s/g, '').length < 6}>Sign in</button>
+          <div className="row spread small">
+            <button type="button" className="link" onClick={() => go('link')}>Use a different email</button>
+            <button type="button" className="link" onClick={() => { setCode(''); go('link') }}>Send a new code</button>
+          </div>
+          <p className="muted small">Nothing arrived? Check spam, wait a minute and send a new code, or ask your administrator for a sign-in link.</p>
+        </>}
+        {(mode === 'admin' || mode === 'reset') && <>
+          <h2>{mode === 'reset' ? 'Reset administrator password' : 'Administrator sign-in'}</h2>
+          <label>Email<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" /></label>
+          {mode === 'admin' && <label>Password<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8} autoComplete="current-password" /></label>}
+          {mode === 'reset' && resetSent && <>
+            <label>Reset code<input inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} required /></label>
+            <label>New password<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8} autoComplete="new-password" /></label>
+          </>}
+          <ErrorText error={err} />
+          {msg && <p className="ok">{msg}</p>}
+          <button className="primary" disabled={busy}>{mode === 'admin' ? 'Sign in' : resetSent ? 'Set new password' : 'Email me a reset code'}</button>
+          <div className="row spread small">
+            <button type="button" className="link" onClick={() => go('link')}>Agent sign-in</button>
+            {mode === 'admin' ? <button type="button" className="link" onClick={() => go('reset')}>Forgot password?</button> : <button type="button" className="link" onClick={() => go('admin')}>Back</button>}
+          </div>
+        </>}
+        {mode === 'link' && <p className="small login-admin"><button type="button" className="link" onClick={() => go('admin')}>Administrator sign-in</button></p>}
       </form>
       </section>
     </div>

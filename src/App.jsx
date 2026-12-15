@@ -79,7 +79,7 @@ export default function App() {
             <Route path="/register" element={<Registration />} />
             <Route path="/commit" element={<Commitment />} />
             <Route path="/help" element={<Help />} />
-            <Route path="/account" element={<Account />} />
+            <Route path="/account" element={<Account agent />} />
             <Route path="*" element={<Navigate to="/" />} />
           </Routes>
         ) : (

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { supabase, today } from '../lib.js'
+import { supabase, today, callFunction } from '../lib.js'
 import { Card, ErrorText } from '../ui.jsx'
 
 export default function AdminEnroll() {
@@ -15,6 +15,7 @@ export default function AdminEnroll() {
     const row = { ...Object.fromEntries(Object.entries(rest).map(([k, v]) => [k, v === '' ? null : v])), season: licensed ? 'onboarding' : 'prelicensing' }
     const { data, error } = await supabase.from('agents').insert(row).select('id').single()
     if (error) return setErr(error.code === '23505' ? 'An agent with this email is already enrolled.' : error)
+    try { await callFunction('admin-users', { action: 'create_login', agent_id: data.id }) } catch { /* shown on the record as 'Enable sign-in' */ }
     nav(`/agents/${data.id}?new=1`)
   }
 
