@@ -133,6 +133,7 @@ export default function AdminProgram() {
         </table>
       </Card>
       <MentorSettings />
+      <OnboardingSettings />
     </>
   )
 }
@@ -184,6 +185,30 @@ function MentorSettings() {
           <tbody>{byAgent.map((a) => <tr key={a.name + a.cost}><td>{a.name}</td><td>{a.messages}</td><td>${a.cost.toFixed(3)}</td></tr>)}</tbody>
         </table>
       )}
+    </Card>
+  )
+}
+
+// Links on the agents' "Let's Get You Started" checklist that admins can change.
+function OnboardingSettings() {
+  const [cfg, setCfg] = useState(null)
+  const [msg, setMsg] = useState(null)
+  const [err, setErr] = useState(null)
+  useEffect(() => { supabase.from('settings').select('value').eq('key', 'onboarding').maybeSingle().then(({ data }) => setCfg(data?.value ?? {})) }, [])
+  if (!cfg) return null
+  async function save(e) {
+    e.preventDefault(); setErr(null); setMsg(null)
+    const { error } = await supabase.from('settings').upsert({ key: 'onboarding', value: cfg, updated_at: new Date().toISOString() })
+    if (error) setErr(error); else setMsg('Saved.')
+  }
+  return (
+    <Card title="Let’s Get You Started checklist">
+      <form onSubmit={save} className="stack form-grid">
+        <label className="full">“Master your schedule” link<input type="url" value={cfg.mastery_url ?? ''} onChange={(e) => setCfg({ ...cfg, mastery_url: e.target.value })} required /></label>
+        <ErrorText error={err} />
+        <div className="row full"><button className="primary">Save</button>{msg && <span className="muted small">{msg}</span>}</div>
+      </form>
+      <p className="muted small">Assign or remove the checklist per agent at enrollment or on the agent’s record. It never affects weekly scoring, milestones or interventions.</p>
     </Card>
   )
 }

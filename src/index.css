@@ -397,3 +397,19 @@ details.completed .task-list { background: var(--card); border-radius: var(--rad
 .mentor-foot .link { color: var(--llg-yellow); }
 .mentor-err { color: #ffb4ab; margin: 0 !important; font-size: .9rem; }
 .login-admin { text-align: center; margin-top: 8px !important; }
+
+/* Let's Get You Started */
+.button.sm { padding: 4px 10px; font-size: .8rem; border-radius: 7px; }
+.onboard-list { margin-top: 14px; }
+.onboard-list .task-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.books { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 10px; }
+.book { width: 120px; display: flex; flex-direction: column; gap: 3px; text-decoration: none; color: var(--ink); }
+.book img, .book-ph { width: 120px; height: 180px; object-fit: cover; border-radius: 6px; border: 1px solid var(--line-2); box-shadow: 0 2px 6px rgba(0,0,0,.08); }
+.book-ph { display: flex; align-items: center; justify-content: center; text-align: center; padding: 10px; background: #111; color: var(--llg-yellow); font-weight: 800; font-size: .95rem; line-height: 1.2; }
+.book-title { font-weight: 700; font-size: .85rem; }
+.book-author { font-size: .75rem; color: var(--muted, #666); }
+.book:hover .book-title { text-decoration: underline; }
+.onboard-open { margin: 10px 0 0; padding-left: 18px; }
+.onboard-open li { margin: 2px 0; }
+.plain-list { list-style: none; margin: 0; padding: 0; }
+.plain-list li { padding: 4px 0; }

@@ -7,6 +7,7 @@ import { ReportView } from '../ReportView.jsx'
 import { REG_QUESTIONS } from '../agent/Registration.jsx'
 import { CommitmentView, Reasons } from '../agent/Commitment.jsx'
 import { SEASONS, SEASON_LABEL } from '../lib.js'
+import { ONBOARDING_ITEMS } from '../agent/onboarding.js'
 
 export default function AdminAgent() {
   const { id } = useParams()
@@ -241,6 +242,8 @@ export default function AdminAgent() {
         </Card>
       </div>
 
+      <OnboardingStatus agentId={id} />
+
       <Card title="Tasks and deadlines">
         <table>
           <thead><tr><th>Task</th><th>Season</th><th>Due</th><th>Status</th><th>Actions</th></tr></thead>
@@ -318,6 +321,37 @@ function EditAgent({ agent, onSaved }) {
         <ErrorText error={err} />
         <div className="row full"><button className="primary">Save</button><button type="button" onClick={() => setF(null)}>Cancel</button></div>
       </form>
+    </Card>
+  )
+}
+
+// "Let's Get You Started" completion. Separate from scoring, milestones and interventions.
+function OnboardingStatus({ agentId }) {
+  const [s, setS] = useState(null)
+  const load = useCallback(async () => {
+    const [a, done] = await Promise.all([
+      supabase.from('agents').select('onboarding_checklist').eq('id', agentId).single(),
+      supabase.from('agent_onboarding').select('item_key, completed_at').eq('agent_id', agentId),
+    ])
+    setS({ on: !!a.data?.onboarding_checklist, done: Object.fromEntries((done.data ?? []).map((r) => [r.item_key, r.completed_at])), error: a.error || done.error })
+  }, [agentId])
+  useEffect(() => { load() }, [load])
+  if (!s) return null
+  const items = ONBOARDING_ITEMS()
+  const n = items.filter((i) => s.done[i.key]).length
+  async function setOn(on) {
+    const { error } = await supabase.from('agents').update({ onboarding_checklist: on }).eq('id', agentId)
+    if (error) setS({ ...s, error }); else load()
+  }
+  return (
+    <Card title={`Let’s Get You Started${s.on ? ` (${n} of ${items.length})` : ''}`}
+      actions={<button className="sm" onClick={() => setOn(!s.on)}>{s.on ? 'Remove checklist' : 'Assign checklist'}</button>}>
+      <ErrorText error={s.error} />
+      {!s.on ? <Empty>Onboarding checklist not assigned.</Empty> : (
+        <ul className="plain-list">
+          {items.map((i) => <li key={i.key}>{s.done[i.key] ? '✓' : '○'} {i.title} <span className="muted small">{s.done[i.key] ? `· ${fmtDateTime(s.done[i.key])}` : '· open'}</span></li>)}
+        </ul>
+      )}
     </Card>
   )
 }

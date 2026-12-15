@@ -11,6 +11,7 @@ import Staff from './Staff.jsx'
 import Registration from './agent/Registration.jsx'
 import Commitment from './agent/Commitment.jsx'
 import Help from './Help.jsx'
+import GetStarted from './agent/GetStarted.jsx'
 import AdminDashboard from './admin/AdminDashboard.jsx'
 import AdminAgent from './admin/AdminAgent.jsx'
 import AdminEnroll from './admin/AdminEnroll.jsx'
@@ -69,7 +70,7 @@ export default function App() {
             <Route path="*" element={<Navigate to="/" />} />
           </Routes>
         ) : profile.role === 'agent' && needsReg ? (
-          <Registration required onDone={() => setNeedsReg(false)} />
+          <RegGate onDone={() => setNeedsReg(false)} />
         ) : profile.role === 'agent' ? (
           <Routes>
             <Route path="/" element={<AgentHome />} />
@@ -79,6 +80,7 @@ export default function App() {
             <Route path="/register" element={<Registration />} />
             <Route path="/commit" element={<Commitment />} />
             <Route path="/help" element={<Help />} />
+            <Route path="/start" element={<GetStarted />} />
             <Route path="/account" element={<Account agent />} />
             <Route path="*" element={<Navigate to="/" />} />
           </Routes>
@@ -114,4 +116,10 @@ function Shell({ profile, children }) {
       <main>{children}</main>
     </div>
   )
+}
+
+// After the first-login questionnaire, agents go to "Let's Get You Started" (it sends them home if not assigned).
+function RegGate({ onDone }) {
+  const nav = useNavigate()
+  return <Registration required onDone={() => { onDone(); nav('/start', { replace: true }) }} />
 }

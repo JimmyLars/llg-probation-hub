@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAgentData, setTaskDone } from './data.js'
 import { Reasons, isAccountability } from './Commitment.jsx'
+import { GetStartedCard } from './GetStarted.jsx'
 import { Card, StatusBadge, WarningBadge, Progress, ErrorText, StandingBanner, PageHeader, SeasonTrack } from '../ui.jsx'
 import { supabase, fmtDate, dueDate, dayNumber, cap, today, addDays, currentMonday, shortDay, dialStandard } from '../lib.js'
 
@@ -85,6 +86,7 @@ export default function AgentHome() {
             </Link>
           </div>
           <ErrorText error={err} />
+          <GetStartedCard />
 
           <WeekProgress m={x.metrics} employment={x.employment} season={agent.season} week={week} />
           <TodayPlan c={x.commitment} calls={x.calls} dialing={x.metrics?.dialing_applicable} week={week} />
