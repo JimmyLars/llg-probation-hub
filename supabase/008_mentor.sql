@@ -39,7 +39,7 @@ create or replace function public.mentor_search(p_query text, p_limit int defaul
 returns table (source text, content text, rank real)
 language sql stable security definer set search_path = public as $$
   with q as (select nullif(replace(plainto_tsquery('english', p_query)::text, ' & ', ' | '), '')::tsquery as tq)
-  select c.source, c.content, ts_rank_cd(c.tsv, q.tq) as rank
+  select c.source, c.content, ts_rank_cd(c.tsv, q.tq, 1) as rank
   from public.mentor_chunks c, q
   where q.tq is not null and c.tsv @@ q.tq
   order by rank desc limit greatest(1, least(p_limit, 8));
